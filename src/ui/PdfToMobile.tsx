@@ -270,7 +270,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
         </Upload.Dragger>
 
         <div>
-          <Space wrap align="center">
+          <Space wrap align="center" className="rp-layout-row">
             <Typography.Text strong>{t("layout")}</Typography.Text>
             <Segmented
               value={layout}

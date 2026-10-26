@@ -200,6 +200,21 @@ body {
 @media (max-width: 640px) {
   .rp-top { padding: 14px 0 18px; }
   .rp-top nav .k:not(.b) { display: none; }
+
+  /* The mode picker is the one control every task starts from, and four labels
+     do not fit one phone row (Chinese needs 367px, English 463px, against a
+     295px column) — the last option ran off the right edge and the page grew a
+     horizontal scroll. Stack the label above a 2x2 grid so every mode stays
+     visible and tappable. */
+  .rp-layout-row { flex-direction: column; align-items: stretch; width: 100%; gap: 8px; }
+  .rp-layout-row .ant-space-item { width: 100%; }
+  .rp-layout-row .ant-segmented { width: 100%; height: auto; }
+  .rp-layout-row .ant-segmented-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .rp-layout-row .ant-segmented-item { width: 100%; text-align: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
