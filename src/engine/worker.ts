@@ -53,6 +53,11 @@ self.addEventListener("message", async (ev: MessageEvent<MainToWorker>) => {
   const job = ev.data;
   if (job?.type !== "convert") return;
   const { id, input, opts, moduleUrl } = job;
+  // Set once the engine has reported that it cannot read the document. k2pdfopt
+  // answers an unreadable file by retrying the read for ever — "** ERROR
+  // reading page N from ..." with N climbing and no exit code — so the first
+  // such line is reported to the main thread, which terminates this worker.
+  let readError = false;
   try {
     const createK2 = await loadFactory(moduleUrl);
     // We fetch the wasm ourselves so its arrival can be reported and cached;
@@ -67,6 +72,11 @@ self.addEventListener("message", async (ev: MessageEvent<MainToWorker>) => {
       wasmBinary,
       locateFile: (path: string) => new URL(path, moduleUrl).href,
       print: (s: string) => {
+        if (!readError && /ERROR reading page/.test(s)) {
+          readError = true;
+          post({ type: "error", id, message: "document unreadable" });
+          return;
+        }
         if (opts.layout === "hybrid") return; // convertHybrid drives band-level progress
         const m = /SOURCE PAGE (\d+) of (\d+)/.exec(s);
         if (m) post({ type: "progress", id, page: +m[1], total: +m[2] });

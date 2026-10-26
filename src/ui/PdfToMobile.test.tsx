@@ -120,7 +120,7 @@ describe("PdfToMobile", () => {
     render(<PdfToMobile convert={convert} />);
     // select the file
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    await user.upload(input, new File([new Uint8Array([1, 2, 3])], "a.pdf", { type: "application/pdf" }));
+    await user.upload(input, new File([PDF], "a.pdf", { type: "application/pdf" }));
     await user.click(screen.getByText(zh.layoutHybrid));
     await user.click(screen.getByTestId("convert-btn").querySelector("button")!);
     expect(convert).toHaveBeenCalledWith(expect.any(Uint8Array), expect.objectContaining({ layout: "hybrid" }));
@@ -135,7 +135,7 @@ describe("PdfToMobile", () => {
     render(<PdfToMobile convert={convert} />);
     // select the file
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    await user.upload(input, new File([new Uint8Array([1, 2, 3])], "a.pdf", { type: "application/pdf" }));
+    await user.upload(input, new File([PDF], "a.pdf", { type: "application/pdf" }));
     await user.click(screen.getByTestId("convert-btn").querySelector("button")!);
 
     // Assert the notice banner appears
@@ -223,5 +223,23 @@ describe("PdfToMobile", () => {
     expect(await screen.findByText(zh.cancelled)).toBeTruthy();
     expect(screen.queryByTestId("status-line")).toBeNull();
     expect(screen.queryByTestId("cancel-btn")).toBeNull();
+  });
+
+  it("refuses a file that is not a PDF instead of handing it to the engine", async () => {
+    const convert = vi.fn().mockResolvedValue(PDF);
+    render(<PdfToMobile convert={convert} />);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File([new TextEncoder().encode("not a pdf")], "notes.txt")] },
+    });
+
+    const btn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
+    await waitFor(() => expect(btn.disabled).toBe(false));
+    fireEvent.click(btn);
+
+    expect(await screen.findByText(zh.errNotPdf)).toBeTruthy();
+    // The engine must never see it: k2pdfopt retries an unreadable document
+    // for ever, which is what left the UI spinning.
+    expect(convert).not.toHaveBeenCalled();
   });
 });

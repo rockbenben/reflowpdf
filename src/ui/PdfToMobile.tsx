@@ -47,6 +47,19 @@ const LAYOUT_DESC: Record<"magnify" | "hybrid" | "preserve" | "reflow", keyof Me
 /** Bytes → "12.3 MB", for the engine download counter. */
 const fmtMB = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
+/**
+ * Does the file carry a PDF header? The spec allows "%PDF-" anywhere in the
+ * first 1024 bytes, so the whole head is searched rather than just its start.
+ */
+function hasPdfHeader(head: Uint8Array): boolean {
+  const sig = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
+  outer: for (let i = 0; i + sig.length <= head.length; i++) {
+    for (let j = 0; j < sig.length; j++) if (head[i + j] !== sig[j]) continue outer;
+    return true;
+  }
+  return false;
+}
+
 export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader = true }: PdfToMobileProps) {
   const t = useCallback((k: keyof Messages) => messages[k], [messages]);
   // The preview frame is the one place the converter paints its own surface, so it
@@ -58,7 +71,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const [pct, setPct] = useState(0);
   const [engine, setEngine] = useState<{ loaded: number; total: number; source: EngineSource } | null>(null);
   const [errorKey, setErrorKey] = useState<
-    "errEncrypted" | "errGeneric" | "errNoFile" | "errTooLarge" | null
+    "errEncrypted" | "errGeneric" | "errNoFile" | "errTooLarge" | "errNotPdf" | null
   >(null);
   const [result, setResult] = useState<{ url: string; size: number; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -120,6 +133,15 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     setErrorKey(null);
     setNotice(null);
     try {
+      // Reject a file that is not a PDF before the engine is even started: the
+      // engine answers an unreadable document by retrying for ever, so the user
+      // would otherwise sit in front of a spinner that never ends.
+      const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+      if (!hasPdfHeader(head)) {
+        setErrorKey("errNotPdf");
+        setPhase("error");
+        return;
+      }
       const input = new Uint8Array(await file.arrayBuffer());
       const opts: ConvertOptions = {
         layout,
