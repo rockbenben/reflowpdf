@@ -6,6 +6,13 @@ import PdfToMobile from "./PdfToMobile.js";
 import type { ConvertOptions } from "../engine/flags.js";
 import { zh } from "./messages.js";
 
+// The download is the product's deliverable, so its file name is asserted on.
+// vi.mock is hoisted above the imports, so the mock handle has to be hoisted
+// with it — otherwise the factory would close over a binding that is still in
+// its temporal dead zone.
+const { saveAs } = vi.hoisted(() => ({ saveAs: vi.fn() }));
+vi.mock("file-saver", () => ({ saveAs }));
+
 afterEach(cleanup);
 
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]); // "%PDF-1"
@@ -279,5 +286,45 @@ describe("PdfToMobile", () => {
     // the stale failure text is gone, but the user is told what to do next
     expect(screen.queryByText(zh.errGeneric)).toBeNull();
     expect(await screen.findByText(zh.settingsChanged)).toBeTruthy();
+  });
+
+  it("names the output after the target device, so a tablet run is not called a phone PDF", async () => {
+    const convert = vi.fn().mockResolvedValue(PDF);
+    const user = userEvent.setup();
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+
+    // default target: the phone wording
+    expect(screen.getByTestId("convert-btn").textContent).toContain(zh.convert);
+
+    // switch the target device to tablet
+    await user.click(screen.getByText(zh.advanced));
+    await user.click(screen.getByText(zh.deviceTablet));
+    expect(screen.getByTestId("convert-btn").textContent).toContain(zh.convertTablet);
+
+    const btn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
+    await waitFor(() => expect(btn.disabled).toBe(false));
+    fireEvent.click(btn);
+    await screen.findByText(zh.resultTitle);
+
+    const download = screen.getByTestId("download-btn").textContent ?? "";
+    expect(download).toContain(zh.downloadTablet);
+    expect(download).not.toContain(zh.download);
+    // the file name follows the device too
+    expect(convert).toHaveBeenCalledWith(expect.any(Uint8Array), expect.objectContaining({ device: "tablet" }));
+    fireEvent.click(screen.getByTestId("download-btn").querySelector("button")!);
+    expect(saveAs).toHaveBeenCalledWith(expect.anything(), "doc-tablet.pdf");
+  });
+
+  it("keeps the phone file name for the default target", async () => {
+    const convert = vi.fn().mockResolvedValue(PDF);
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+    const btn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
+    await waitFor(() => expect(btn.disabled).toBe(false));
+    fireEvent.click(btn);
+    await screen.findByText(zh.resultTitle);
+    fireEvent.click(screen.getByTestId("download-btn").querySelector("button")!);
+    expect(saveAs).toHaveBeenCalledWith(expect.anything(), "doc-mobile.pdf");
   });
 });

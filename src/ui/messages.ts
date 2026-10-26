@@ -6,6 +6,7 @@ export type MsgKey =
   | "dragHint"
   | "dragHintSub"
   | "convert"
+  | "convertTablet"
   | "panelTag"
   | "previewTitle"
   | "converting"
@@ -35,6 +36,7 @@ export type MsgKey =
   | "fontScale"
   | "trimMargins"
   | "download"
+  | "downloadTablet"
   | "resultTitle"
   | "footerNote"
   | "errEncrypted"
@@ -54,6 +56,7 @@ export const zh: Messages = {
   dragHint: "点击或拖拽 PDF 到此处",
   dragHintSub: "论文、报告等文字类 PDF 都适用；引擎只需下载一次，之后留在本机",
   convert: "转换为手机版",
+  convertTablet: "转换为平板版",
   panelTag: "转换",
   previewTitle: "手机版预览",
   converting: "转换中",
@@ -89,6 +92,7 @@ export const zh: Messages = {
   fontScale: "字号缩放",
   trimMargins: "去除白边",
   download: "下载手机版 PDF",
+  downloadTablet: "下载平板版 PDF",
   resultTitle: "转换完成",
   footerNote: "纯浏览器本地转换，文件不上传 · 引擎 k2pdfopt(WASM)",
   errEncrypted: "这个 PDF 已加密，请先解除密码再试。",
@@ -108,6 +112,7 @@ export const en: Messages = {
   dragHintSub:
     "Works for papers, reports and other text PDFs; the engine downloads once and then stays on this device",
   convert: "Convert for mobile",
+  convertTablet: "Convert for tablet",
   panelTag: "CONVERT",
   previewTitle: "Mobile preview",
   converting: "Converting",
@@ -143,6 +148,7 @@ export const en: Messages = {
   fontScale: "Font scale",
   trimMargins: "Trim white margins",
   download: "Download mobile PDF",
+  downloadTablet: "Download tablet PDF",
   resultTitle: "Done",
   footerNote: "100% in-browser conversion, nothing uploaded · engine: k2pdfopt (WASM)",
   errEncrypted: "This PDF is encrypted — please remove the password and try again.",

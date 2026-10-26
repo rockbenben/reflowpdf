@@ -194,7 +194,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       setPct(100);
       const blob = new Blob([out as BlobPart], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
-      const name = file.name.replace(/\.pdf$/i, "") + "-mobile.pdf";
+      const name = file.name.replace(/\.pdf$/i, "") + (device === "tablet" ? "-tablet.pdf" : "-mobile.pdf");
       // Re-converting (e.g. after tweaking a layout option) replaces the result;
       // revoke the previous blob URL so it doesn't leak.
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
@@ -352,7 +352,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
             onClick={onConvert}
             disabled={!file && phase !== "error"}
           >
-            {phase === "busy" ? `${t("converting")}…` : t("convert")}
+            {phase === "busy" ? `${t("converting")}…` : device === "tablet" ? t("convertTablet") : t("convert")}
           </Button>
         </div>
 
@@ -398,7 +398,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                   icon={<DownloadOutlined />}
                   onClick={() => saveAs(result.url, result.name)}
                 >
-                  {t("download")} (
+                  {device === "tablet" ? t("downloadTablet") : t("download")} (
                 {result.size >= 1024 * 1024
                   ? `${(result.size / 1024 / 1024).toFixed(1)} MB`
                   : `${Math.max(1, Math.round(result.size / 1024))} KB`}
