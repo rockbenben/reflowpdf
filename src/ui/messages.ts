@@ -99,7 +99,7 @@ export const zh: Messages = {
   errEncrypted: "这个 PDF 已加密，请先解除密码再试。",
   errGeneric: "转换失败，请换一个文件或稍后重试。",
   errNoFile: "请先选择一个 PDF 文件。",
-  errTooLarge: "文件太大,可能超出浏览器内存。请用更小的 PDF(建议 < 100MB)。",
+  errTooLarge: "文件太大，可能超出浏览器内存。请用更小的 PDF（建议 < 100MB）。",
   errNotPdf: "这个文件不是 PDF，无法转换。请换一个 PDF 文件。",
   errEngine: "引擎下载失败，请检查网络后重试。你的文件没有问题。",
   settingsChanged: "设置已更改，请重新转换。",
