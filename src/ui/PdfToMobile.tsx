@@ -71,7 +71,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const [pct, setPct] = useState(0);
   const [engine, setEngine] = useState<{ loaded: number; total: number; source: EngineSource } | null>(null);
   const [errorKey, setErrorKey] = useState<
-    "errEncrypted" | "errGeneric" | "errNoFile" | "errTooLarge" | "errNotPdf" | null
+    "errEncrypted" | "errGeneric" | "errNoFile" | "errTooLarge" | "errNotPdf" | "errEngine" | null
   >(null);
   const [result, setResult] = useState<{ url: string; size: number; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -210,7 +210,13 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
         return;
       }
       const msg = e instanceof Error ? e.message.toLowerCase() : "";
-      setErrorKey(/password|encrypt/.test(msg) ? "errEncrypted" : "errGeneric");
+      if (/password|encrypt/.test(msg)) setErrorKey("errEncrypted");
+      // The engine could not be brought up (no network, the host served the
+      // wrong bytes). The document is fine, so say so instead of asking for
+      // another file.
+      else if (/engine load failed|engine download failed|failed to fetch|networkerror/.test(msg))
+        setErrorKey("errEngine");
+      else setErrorKey("errGeneric");
       setPhase("error");
     } finally {
       abortRef.current = null;

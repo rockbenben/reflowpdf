@@ -327,4 +327,15 @@ describe("PdfToMobile", () => {
     fireEvent.click(screen.getByTestId("download-btn").querySelector("button")!);
     expect(saveAs).toHaveBeenCalledWith(expect.anything(), "doc-mobile.pdf");
   });
+
+  it("blames the network, not the file, when the engine cannot be loaded", async () => {
+    const convert = vi.fn().mockRejectedValue(new Error("engine load failed: HTTP 404"));
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+    const btn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
+    await waitFor(() => expect(btn.disabled).toBe(false));
+    fireEvent.click(btn);
+
+    expect(await screen.findByText(zh.errEngine)).toBeTruthy();
+  });
 });

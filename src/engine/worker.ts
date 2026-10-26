@@ -59,30 +59,44 @@ self.addEventListener("message", async (ev: MessageEvent<MainToWorker>) => {
   // such line is reported to the main thread, which terminates this worker.
   let readError = false;
   try {
-    const createK2 = await loadFactory(moduleUrl);
-    // We fetch the wasm ourselves so its arrival can be reported and cached;
-    // passing it in as wasmBinary (with locateFile pinned to the same URL) keeps
-    // the glue from starting a second, unreported download of its own.
-    const wasmUrl = new URL("k2pdfopt.wasm", moduleUrl).href;
-    const wasmBinary = await loadEngineBytes(wasmUrl, {
-      onProgress: (loaded, total, source) => post({ type: "engine", id, loaded, total, source }),
-    });
-    const Module = await createK2({
-      noInitialRun: true,
-      wasmBinary,
-      locateFile: (path: string) => new URL(path, moduleUrl).href,
-      print: (s: string) => {
-        if (!readError && /ERROR reading page/.test(s)) {
-          readError = true;
-          post({ type: "error", id, message: "document unreadable" });
-          return;
-        }
-        if (opts.layout === "hybrid") return; // convertHybrid drives band-level progress
-        const m = /SOURCE PAGE (\d+) of (\d+)/.exec(s);
-        if (m) post({ type: "progress", id, page: +m[1], total: +m[2] });
-      },
-      printErr: () => {},
-    });
+    // Phase 1 — bring the engine up. A failure here is the environment's fault
+    // (no network, a host that serves the wrong bytes, blocked storage), not
+    // the document's, so it is reported under its own marker and the UI can
+    // say "your file is fine" instead of blaming it.
+    let Module: K2Module;
+    try {
+      const createK2 = await loadFactory(moduleUrl);
+      // We fetch the wasm ourselves so its arrival can be reported and cached;
+      // passing it in as wasmBinary (with locateFile pinned to the same URL) keeps
+      // the glue from starting a second, unreported download of its own.
+      const wasmUrl = new URL("k2pdfopt.wasm", moduleUrl).href;
+      const wasmBinary = await loadEngineBytes(wasmUrl, {
+        onProgress: (loaded, total, source) => post({ type: "engine", id, loaded, total, source }),
+      });
+      Module = await createK2({
+        noInitialRun: true,
+        wasmBinary,
+        locateFile: (path: string) => new URL(path, moduleUrl).href,
+        print: (s: string) => {
+          if (!readError && /ERROR reading page/.test(s)) {
+            readError = true;
+            post({ type: "error", id, message: "document unreadable" });
+            return;
+          }
+          if (opts.layout === "hybrid") return; // convertHybrid drives band-level progress
+          const m = /SOURCE PAGE (\d+) of (\d+)/.exec(s);
+          if (m) post({ type: "progress", id, page: +m[1], total: +m[2] });
+        },
+        printErr: () => {},
+      });
+    } catch (e) {
+      post({
+        type: "error",
+        id,
+        message: `engine load failed: ${e instanceof Error ? e.message : String(e)}`,
+      });
+      return;
+    }
 
     const runK2 = (args: string[], inBytes: Uint8Array): Uint8Array => {
       Module.FS.writeFile("/in.pdf", inBytes);
