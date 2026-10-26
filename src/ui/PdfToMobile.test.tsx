@@ -242,4 +242,42 @@ describe("PdfToMobile", () => {
     // for ever, which is what left the UI spinning.
     expect(convert).not.toHaveBeenCalled();
   });
+
+  it("drops a finished result when the layout mode changes, so the download cannot be stale", async () => {
+    const convert = vi.fn().mockResolvedValue(PDF);
+    const user = userEvent.setup();
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+    const btn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
+    await waitFor(() => expect(btn.disabled).toBe(false));
+    fireEvent.click(btn);
+    await screen.findByText(zh.resultTitle);
+    expect(screen.getByTestId("download-btn")).toBeTruthy();
+
+    await user.click(screen.getByText(zh.layoutReflow));
+
+    // The result belonged to the previous mode: it goes away, and the user is
+    // told to convert again instead of downloading the wrong file.
+    expect(screen.queryByText(zh.resultTitle)).toBeNull();
+    expect(screen.queryByTestId("download-btn")).toBeNull();
+    expect(await screen.findByText(zh.settingsChanged)).toBeTruthy();
+  });
+
+  it("replaces a failure message with a 'convert again' note instead of dropping it silently", async () => {
+    const convert = vi.fn().mockRejectedValue(new Error("boom"));
+    const user = userEvent.setup();
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+    const btn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
+    await waitFor(() => expect(btn.disabled).toBe(false));
+    fireEvent.click(btn);
+    await screen.findByText(zh.errGeneric);
+
+    // the user reacts to the failure by changing a setting
+    await user.click(screen.getByText(zh.layoutReflow));
+
+    // the stale failure text is gone, but the user is told what to do next
+    expect(screen.queryByText(zh.errGeneric)).toBeNull();
+    expect(await screen.findByText(zh.settingsChanged)).toBeTruthy();
+  });
 });

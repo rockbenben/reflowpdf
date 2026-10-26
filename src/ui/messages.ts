@@ -41,7 +41,9 @@ export type MsgKey =
   | "errGeneric"
   | "errNoFile"
   | "errTooLarge"
-  | "errNotPdf";
+  | "errNotPdf"
+  | "settingsChanged"
+  | "settingsChangedBusy";
 
 export type Messages = Record<MsgKey, string>;
 
@@ -94,6 +96,8 @@ export const zh: Messages = {
   errNoFile: "请先选择一个 PDF 文件。",
   errTooLarge: "文件太大,可能超出浏览器内存。请用更小的 PDF(建议 < 100MB)。",
   errNotPdf: "这个文件不是 PDF，无法转换。请换一个 PDF 文件。",
+  settingsChanged: "设置已更改，请重新转换。",
+  settingsChangedBusy: "设置已更改，已取消上次转换。请重新转换。",
 };
 
 export const en: Messages = {
@@ -146,4 +150,6 @@ export const en: Messages = {
   errNoFile: "Please choose a PDF file first.",
   errTooLarge: "File is too large and may exceed browser memory. Try a smaller PDF (< 100MB).",
   errNotPdf: "That file isn't a PDF, so it can't be converted. Please choose a PDF file.",
+  settingsChanged: "Settings changed — convert again.",
+  settingsChangedBusy: "Settings changed — the previous conversion was cancelled. Convert again.",
 };

@@ -93,6 +93,8 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const resultUrlRef = useRef<string | null>(null);
   resultUrlRef.current = result?.url ?? null;
   const abortRef = useRef<AbortController | null>(null);
+  // Why a running conversion stopped, so the catch can show the right notice.
+  const abortNoticeRef = useRef<string | null>(null);
   useEffect(
     () => () => {
       abortRef.current?.abort();
@@ -102,6 +104,8 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   );
 
   const reset = () => {
+    // A replaced/removed file must also stop the conversion started for the old one.
+    abortRef.current?.abort();
     if (result) URL.revokeObjectURL(result.url);
     setResult(null);
     setPhase("idle");
@@ -111,7 +115,32 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     setNotice(null);
   };
 
-  const onCancel = useCallback(() => abortRef.current?.abort(), []);
+  const onCancel = useCallback(() => {
+    abortNoticeRef.current = t("cancelled");
+    abortRef.current?.abort();
+  }, [t]);
+
+  /**
+   * Any change to a conversion option invalidates what is on screen: a running
+   * job is stopped and a finished result is cleared, so the download can never
+   * be produced by settings other than the ones visible.
+   */
+  const changeSetting = (apply: () => void) => {
+    apply();
+    if (phase === "busy") {
+      abortNoticeRef.current = t("settingsChangedBusy");
+      abortRef.current?.abort();
+    } else if (phase === "done" || result) {
+      reset();
+      setNotice(t("settingsChanged"));
+    } else if (phase === "error") {
+      // The failure belonged to the previous settings, so it goes away — but it
+      // must not vanish silently, or the user loses the advice ("try another
+      // file") exactly when they start acting on it.
+      reset();
+      setNotice(t("settingsChanged"));
+    }
+  };
 
   const onConvert = useCallback(async () => {
     if (!file) {
@@ -127,6 +156,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     }
     const ac = new AbortController();
     abortRef.current = ac;
+    abortNoticeRef.current = null;
+    // React to the click straight away: the button must not look inert while
+    // the file is being read, and a second click must not be able to start a
+    // second conversion before this one has even begun.
     setPhase("busy");
     setPct(0);
     setEngine(null);
@@ -170,8 +203,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
         // The worker died with its half-fetched engine, so nothing partial stuck.
+        const reason = abortNoticeRef.current;
+        abortNoticeRef.current = null;
         setPhase("idle");
-        setNotice(t("cancelled"));
+        setNotice(reason ?? t("cancelled"));
         return;
       }
       const msg = e instanceof Error ? e.message.toLowerCase() : "";
@@ -233,7 +268,9 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
             <Typography.Text strong>{t("layout")}</Typography.Text>
             <Segmented
               value={layout}
-              onChange={(v) => setLayout(v as "magnify" | "preserve" | "reflow" | "hybrid")}
+              onChange={(v) =>
+                changeSetting(() => setLayout(v as "magnify" | "preserve" | "reflow" | "hybrid"))
+              }
               options={[
                 { label: t("layoutMagnify"), value: "magnify" },
                 { label: t("layoutHybrid"), value: "hybrid" },
@@ -262,7 +299,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                     <Typography.Text>{t("device")}</Typography.Text>
                     <Segmented
                       value={device}
-                      onChange={(v) => setDevice(v as "phone" | "tablet")}
+                      onChange={(v) => changeSetting(() => setDevice(v as "phone" | "tablet"))}
                       options={[
                         { label: t("devicePhone"), value: "phone" },
                         { label: t("deviceTablet"), value: "tablet" },
@@ -276,7 +313,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                         <Select
                           value={columns}
                           style={{ width: 160 }}
-                          onChange={(v) => setColumns(v)}
+                          onChange={(v) => changeSetting(() => setColumns(v))}
                           options={[
                             { label: t("colAuto"), value: "auto" },
                             { label: t("col1"), value: 1 },
@@ -286,10 +323,16 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                       </Space>
                       <div>
                         <Typography.Text>{t("fontScale")}: {fontScale.toFixed(1)}×</Typography.Text>
-                        <Slider min={0.6} max={2} step={0.1} value={fontScale} onChange={setFontScale} />
+                        <Slider
+                          min={0.6}
+                          max={2}
+                          step={0.1}
+                          value={fontScale}
+                          onChange={(v) => changeSetting(() => setFontScale(v))}
+                        />
                       </div>
                       <Space>
-                        <Switch checked={trimMargins} onChange={setTrimMargins} />
+                        <Switch checked={trimMargins} onChange={(v) => changeSetting(() => setTrimMargins(v))} />
                         <Typography.Text>{t("trimMargins")}</Typography.Text>
                       </Space>
                     </>
