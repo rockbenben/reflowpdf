@@ -28,11 +28,19 @@ for (const name of fixtures) {
   );
   for (const layout of modes) {
     let total = 0;
+    // The engine's run summary reports a word count only for documents that
+    // have a text layer ("3 pages (917 words) written to …" versus a plain
+    // "1 pages written to …" for a scan) — and only in the "reflow" mode, whose
+    // summary is the one that counts words. The worker uses that to tell a user
+    // that "Reflow text" had nothing to re-flow, so a text document that stops
+    // reporting words would make every reflow conversion claim "no text layer".
+    let sawWords = false;
     const Module = await createK2({
       noInitialRun: true,
       print: (s) => {
         const m = /SOURCE PAGE (\d+) of (\d+)/.exec(s);
         if (m) total = Number(m[2]);
+        if (/\(\d+ words\)/.test(s)) sawWords = true;
       },
       printErr: () => {},
     });
@@ -47,6 +55,9 @@ for (const name of fixtures) {
       ["valid %PDF", out.slice(0, 5).toString("latin1") === "%PDF-"],
       ["non-trivial size", out.length > 200],
       ["processed >=1 src page", total > 0],
+      // Only the reflow summary counts words; magnify/preserve always end with
+      // a plain page count, for text documents and scans alike.
+      ...(layout === "reflow" ? [["summary reports a word count", sawWords]] : []),
     ];
     const failed = checks.filter(([, ok]) => !ok);
     if (failed.length) {

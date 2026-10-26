@@ -81,7 +81,7 @@ export const zh: Messages = {
     "把文字重排成单栏大字，字最大、最好读；但会栅格化、丢色、体积偏大，并打散版面，复杂表格 / 双栏可能变乱。仅适合纯文字长文。",
   layoutComplexNote:
     "提示：本工具是「放大」而非「重排」表格 / 公式——宽表格不会被重排成手机竖版；全程本地、文件不上传。",
-  noticeNoTextLayer: "此文档无文字层（可能是扫描件），已按「放大阅读」处理。",
+  noticeNoTextLayer: "此文档无文字层（可能是扫描件），没有文字可重排，已按「放大阅读」处理。",
   advanced: "高级选项",
   device: "目标设备",
   devicePhone: "手机（竖屏）",
@@ -138,7 +138,7 @@ export const en: Messages = {
     "Reflows text into one big-text column — biggest and most readable, but rasterizes, drops color and produces larger files; it breaks the layout and can garble complex tables or two-column text. Plain prose only.",
   layoutComplexNote:
     "Note: this tool magnifies rather than re-typesetting — wide tables/equations aren't rebuilt into a mobile layout — and your file is never uploaded.",
-  noticeNoTextLayer: "No text layer (likely a scan) — processed as ‘Magnify’ instead.",
+  noticeNoTextLayer: "No text layer (likely a scan) — there is nothing to re-flow, so it was processed as ‘Magnify’.",
   advanced: "Advanced options",
   device: "Target device",
   devicePhone: "Phone (portrait)",

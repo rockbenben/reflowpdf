@@ -58,6 +58,10 @@ self.addEventListener("message", async (ev: MessageEvent<MainToWorker>) => {
   // reading page N from ..." with N climbing and no exit code — so the first
   // such line is reported to the main thread, which terminates this worker.
   let readError = false;
+  // Set once the engine's summary shows a word count. k2pdfopt ends a run with
+  // "3 pages (917 words) written to …" for a document that has a text layer,
+  // and with a plain "1 pages written to …" for one that has none (a scan).
+  let sawWords = false;
   try {
     // Phase 1 — bring the engine up. A failure here is the environment's fault
     // (no network, a host that serves the wrong bytes, blocked storage), not
@@ -86,6 +90,7 @@ self.addEventListener("message", async (ev: MessageEvent<MainToWorker>) => {
           if (opts.layout === "hybrid") return; // convertHybrid drives band-level progress
           const m = /SOURCE PAGE (\d+) of (\d+)/.exec(s);
           if (m) post({ type: "progress", id, page: +m[1], total: +m[2] });
+          if (/\(\d+ words\)/.test(s)) sawWords = true;
         },
         printErr: () => {},
       });
@@ -129,13 +134,21 @@ self.addEventListener("message", async (ev: MessageEvent<MainToWorker>) => {
       return;
     }
 
-    Module.FS.writeFile("/in.pdf", new Uint8Array(input));
-    const args = ["-x", ...optionsToArgs(opts), "-o", "/out.pdf", "/in.pdf"];
-    const rc = Module.callMain(args);
-    if (rc) throw new Error(`k2pdfopt exited with code ${rc}`);
-
-    const out = Module.FS.readFile("/out.pdf");
-    if (!out || out.length === 0) throw new Error("k2pdfopt produced no output");
+    const inBytes = new Uint8Array(input);
+    let out = runK2(optionsToArgs(opts), inBytes);
+    // "Reflow text" needs text to re-flow. On a scan (no text layer) the engine
+    // just scales the page, which both loses the scan's own pixels (the page
+    // is re-rasterised smaller) and is not what the user picked. Run it as
+    // "Magnify" instead — the same fallback the hybrid mode uses — so the
+    // result really is the magnified page the notice promises.
+    if (opts.layout === "reflow" && !sawWords) {
+      post({ type: "notice", id, code: "noTextLayerFallback" });
+      try {
+        out = runK2(optionsToArgs({ layout: "magnify", device: opts.device }), inBytes);
+      } catch {
+        // keep the reflow output if the magnify pass fails
+      }
+    }
     // copy into a fresh ArrayBuffer we can transfer
     const buf = out.slice().buffer;
     post({ type: "done", id, output: buf }, [buf]);
