@@ -161,5 +161,14 @@
     "antdLocale": "bn_BD",
     "dir": "ltr",
     "nativeName": "বাংলা"
+  },
+  {
+    "code": "hu",
+    "htmlLang": "hu",
+    "hreflang": "hu",
+    "ogLocale": "hu_HU",
+    "antdLocale": "hu_HU",
+    "dir": "ltr",
+    "nativeName": "Magyar"
   }
 ]

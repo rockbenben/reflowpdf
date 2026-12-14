@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Post-build generator for static multilingual SEO pages, sitemap.xml, and robots.txt.
+ * Post-build generator for static multilingual SEO pages, root locale redirect, sitemap.xml, and robots.txt.
  *
- * Reads the Vite-built `sandbox-dist/index.html` and emits 18 localized HTML entry points:
- *   - Default English at `sandbox-dist/index.html` (`/`)
- *   - 17 locales at `sandbox-dist/<code>/index.html` (`/<code>/`)
- * All pages share the same built JS/CSS/WASM assets via relative paths (`./` vs `../`).
+ * Reads the Vite-built `sandbox-dist/index.html` and emits:
+ *   - 19 localized HTML entry points at `sandbox-dist/<code>/index.html` (`/<code>/`, including `/en/`)
+ *   - Smart `noindex, follow` root redirect page at `sandbox-dist/index.html` (`/`)
+ * All locale pages share the same built JS/CSS/WASM assets via relative `../` paths.
  */
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -45,14 +45,11 @@ function safeJsonLd(obj) {
 }
 
 function canonicalOf(meta) {
-  return meta.default ? `${SITE_URL}/` : `${SITE_URL}/${meta.code}/`;
+  return `${SITE_URL}/${meta.code}/`;
 }
 
-function relativeHref(currentMeta, targetMeta) {
-  if (currentMeta.default) {
-    return targetMeta.default ? "./" : `./${targetMeta.code}/`;
-  }
-  return targetMeta.default ? "../" : `../${targetMeta.code}/`;
+function relativeHref(_currentMeta, targetMeta) {
+  return `../${targetMeta.code}/`;
 }
 
 /**
@@ -90,9 +87,9 @@ function rewriteAssetPrefix(tags, assetPrefix) {
   );
 }
 
-function renderHtml(meta, bundle, allLocales, viteAssets) {
+function renderHtml(meta, bundle, allLocales, defaultMeta, viteAssets) {
   const { ui, shell } = bundle;
-  const assetPrefix = meta.default ? "./" : "../";
+  const assetPrefix = "../";
   const canonical = canonicalOf(meta);
   const ogImage = ogImageFor(meta);
   const rewrittenAssets = rewriteAssetPrefix(viteAssets, assetPrefix);
@@ -102,7 +99,7 @@ function renderHtml(meta, bundle, allLocales, viteAssets) {
       (item) =>
         `    <link rel="alternate" hreflang="${escapeHtml(item.hreflang)}" href="${escapeHtml(canonicalOf(item))}" />`,
     )
-    .concat(`    <link rel="alternate" hreflang="x-default" href="${escapeHtml(`${SITE_URL}/`)}" />`)
+    .concat(`    <link rel="alternate" hreflang="x-default" href="${escapeHtml(canonicalOf(defaultMeta))}" />`)
     .join("\n");
 
   const ogAlternates = allLocales
@@ -215,8 +212,48 @@ ${modes.map(([name, desc]) => `            <li><strong>${escapeHtml(name)}</stro
 `;
 }
 
-function renderSitemap(allLocales) {
-  const defaultUrl = `${SITE_URL}/`;
+function renderRootRedirectHtml(defaultMeta, defaultBundle, allLocales) {
+  const codes = allLocales.map((item) => item.code);
+  const redirectScript = `(function(){try{var L=${JSON.stringify(codes)},D=${JSON.stringify(defaultMeta.code)},p=null;try{var s=localStorage.getItem("ui-locale");if(s&&L.indexOf(s)>=0)p=s;}catch(e){}if(!p){var n=navigator.languages||[navigator.language||""];for(var i=0;i<n.length&&!p;i++){var t=String(n[i]||"").toLowerCase().replace(/_/g,"-");if(t.indexOf("zh")===0){var h=/(^|-)(tw|hk|mo|hant)(-|$)/.test(t)?"zh-hant":"zh";if(L.indexOf(h)>=0)p=h;}else if(t==="in"||t.indexOf("in-")===0){if(L.indexOf("id")>=0)p="id";}else{var b=t.split("-")[0];if(L.indexOf(b)>=0)p=b;}}}var target=p||D;var base=location.pathname.replace(/index\\.html?$/i,"");if(!/\\/$/.test(base))base+="/";location.replace(base+target+"/"+location.search+location.hash);}catch(e){}})();`;
+
+  const navLinks = allLocales
+    .map(
+      (item) =>
+        `<a href="./${escapeHtml(item.code)}/" hreflang="${escapeHtml(item.hreflang)}" lang="${escapeHtml(item.htmlLang)}" dir="${escapeHtml(item.dir)}">${escapeHtml(item.nativeName)}</a>`,
+    )
+    .join(" · ");
+
+  return `<!doctype html>
+<html lang="${escapeHtml(defaultMeta.htmlLang)}" dir="${escapeHtml(defaultMeta.dir)}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, follow" />
+    <title>${escapeHtml(defaultBundle.shell.pageTitle)}</title>
+    <link rel="canonical" href="${escapeHtml(canonicalOf(defaultMeta))}" />
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <script>${redirectScript}</script>
+    <meta http-equiv="refresh" content="0;url=./${escapeHtml(defaultMeta.code)}/" />
+    <style>
+      body { margin: 0; padding: 24px; background: #f5f7fa; font-family: system-ui, sans-serif; color: #111820; }
+      a { color: #1664c0; }
+      nav { margin-top: 12px; line-height: 1.8; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <p><a href="./${escapeHtml(defaultMeta.code)}/">Redirecting to ReflowPDF…</a></p>
+    <nav aria-label="${escapeHtml(defaultBundle.shell.langSwitcherAria)}">
+      ${navLinks}
+    </nav>
+  </body>
+</html>
+`;
+}
+
+function renderSitemap(allLocales, defaultMeta) {
+  const defaultUrl = canonicalOf(defaultMeta);
   const urlBlocks = allLocales
     .map((item) => {
       const loc = canonicalOf(item);
@@ -241,6 +278,7 @@ ${urlBlocks}
 
 async function main() {
   const manifest = JSON.parse(await readFile(MANIFEST_PATH, "utf8"));
+  const defaultMeta = manifest.find((m) => m.default) ?? manifest[0];
   const builtIndexPath = path.join(DIST_DIR, "index.html");
   const builtHtml = await readFile(builtIndexPath, "utf8");
   const viteAssets = extractViteHeadAssets(builtHtml);
@@ -252,13 +290,18 @@ async function main() {
   }
 
   for (const meta of manifest) {
-    const html = renderHtml(meta, bundles.get(meta.code), manifest, viteAssets);
-    const outDir = meta.default ? DIST_DIR : path.join(DIST_DIR, meta.code);
+    const html = renderHtml(meta, bundles.get(meta.code), manifest, defaultMeta, viteAssets);
+    const outDir = path.join(DIST_DIR, meta.code);
     await mkdir(outDir, { recursive: true });
     await writeFile(path.join(outDir, "index.html"), html, "utf8");
   }
 
-  await writeFile(path.join(DIST_DIR, "sitemap.xml"), renderSitemap(manifest), "utf8");
+  await writeFile(
+    builtIndexPath,
+    renderRootRedirectHtml(defaultMeta, bundles.get(defaultMeta.code), manifest),
+    "utf8",
+  );
+  await writeFile(path.join(DIST_DIR, "sitemap.xml"), renderSitemap(manifest, defaultMeta), "utf8");
   await writeFile(
     path.join(DIST_DIR, "robots.txt"),
     `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`,
@@ -276,7 +319,7 @@ async function main() {
   await writeFile(path.join(DIST_DIR, ".nojekyll"), "", "utf8");
 
   console.log(
-    `Generated ${manifest.length} localized HTML pages, sitemap.xml, robots.txt, edgeone.json, og-image(-en).png, favicons, and .nojekyll in sandbox-dist/`,
+    `Generated ${manifest.length} localized HTML pages + root redirect index.html, sitemap.xml, robots.txt, edgeone.json, og-image(-en).png, favicons, and .nojekyll in sandbox-dist/`,
   );
 }
 

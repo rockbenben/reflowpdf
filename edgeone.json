@@ -1,8 +1,6 @@
 {
   "name": "reflowpdf",
   "redirects": [
-    { "source": "/en", "destination": "/", "statusCode": 301 },
-    { "source": "/en/", "destination": "/", "statusCode": 301 },
     { "source": "/zh-cn", "destination": "/zh/", "statusCode": 301 },
     { "source": "/zh-cn/", "destination": "/zh/", "statusCode": 301 },
     { "source": "/zh-hans", "destination": "/zh/", "statusCode": 301 },

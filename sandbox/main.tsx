@@ -7,12 +7,15 @@ import { LanguageSelector } from "../src/ui/LanguageSelector.js";
 import { PdfToMobile } from "../src/ui/PdfToMobile.js";
 import { type LocaleBundle } from "../src/ui/messages.js";
 import {
+  LOCALE_STORAGE_KEY,
   buildLocalePath,
+  buildSiblingToolUrl,
   getLocaleMeta,
   loadAntdLocale,
   loadLocaleBundle,
   parseLocaleFromPath,
   type LocaleCode,
+  type SiblingToolId,
 } from "../src/ui/localeRouting.js";
 import { convertPdf, type ConvertPdfConfig } from "../src/engine/convertPdf.js";
 import { opticalTheme } from "./theme.js";
@@ -43,16 +46,11 @@ const engineConfig: ConvertPdfConfig = {
 };
 
 /** Sibling tools (the newzone.top family) — cross-links, opens in a new tab. */
-const TOOLS = [
-  { id: "aishort", href: "https://www.aishort.top" },
-  { id: "prompt", href: "https://prompt.newzone.top" },
-  { id: "toolbox", href: "https://tools.newzone.top" },
-  { id: "talk", href: "https://talk.newzone.top" },
-] as const;
+const TOOL_IDS: readonly SiblingToolId[] = ["aishort", "prompt", "toolbox", "talk"];
 
 function savePreferredLocale(code: LocaleCode) {
   try {
-    localStorage.setItem("reflowpdf.lang", code);
+    localStorage.setItem(LOCALE_STORAGE_KEY, code);
   } catch {
     // Ignore storage failures in restricted browsing contexts.
   }
@@ -128,8 +126,7 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
     const canonicalEl = document.querySelector('link[rel="canonical"]');
     if (canonicalEl) {
       const siteOrigin = __SITE_URL__.replace(/\/+$/, "");
-      const suffix = meta.default ? "/" : `/${meta.code}/`;
-      canonicalEl.setAttribute("href", `${siteOrigin}${suffix}`);
+      canonicalEl.setAttribute("href", `${siteOrigin}/${meta.code}/`);
     }
   }, [meta, shell.pageTitle, shell.metaDescription]);
 
@@ -181,10 +178,11 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
           <section className="rp-tools">
             <h2 className="rp-tools-head">{shell.toolsTitle}</h2>
             <div className="rp-tools-grid">
-              {TOOLS.map((tool) => {
-                const copy = shell.tools[tool.id];
+              {TOOL_IDS.map((id) => {
+                const copy = shell.tools[id];
+                const href = buildSiblingToolUrl(id, lang);
                 return (
-                  <a className="rp-tool" href={tool.href} target="_blank" rel="noopener noreferrer" key={tool.href}>
+                  <a className="rp-tool" href={href} target="_blank" rel="noopener noreferrer" key={id}>
                     <span className="rp-tool-name">
                       {copy.name}
                       <span className="rp-tool-arrow" aria-hidden="true">↗</span>

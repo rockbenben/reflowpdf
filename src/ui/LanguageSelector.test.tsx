@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe("LanguageSelector", () => {
-  it("renders trigger and opens desktop panel with all 18 semantic locale links", () => {
+  it("renders trigger and opens desktop panel with all 19 semantic locale links", () => {
     render(
       <LanguageSelector
         currentLocale="en"
@@ -68,9 +68,14 @@ describe("LanguageSelector", () => {
 
     const enLink = dialog.querySelector('a[lang="en"]') as HTMLAnchorElement;
     expect(enLink).toBeTruthy();
-    expect(enLink.getAttribute("href")).toBe("/reflowpdf/");
+    expect(enLink.getAttribute("href")).toBe("/reflowpdf/en/");
     expect(enLink.getAttribute("aria-current")).toBe("page");
     expect(enLink.querySelector(".rp-lang-option-check")).toBeTruthy();
+
+    const huLink = dialog.querySelector('a[lang="hu"]') as HTMLAnchorElement;
+    expect(huLink).toBeTruthy();
+    expect(huLink.getAttribute("href")).toBe("/reflowpdf/hu/");
+    expect(huLink.getAttribute("hreflang")).toBe("hu");
   });
 
   it("filters locales by native name, code, hreflang, and htmlLang, and shows empty state", () => {
@@ -102,6 +107,14 @@ describe("LanguageSelector", () => {
     expect(document.querySelectorAll("a.rp-lang-option")).toHaveLength(1);
     expect(document.querySelector('a[lang="zh-TW"]')).toBeTruthy();
 
+    fireEvent.change(search, { target: { value: "Magyar" } });
+    expect(document.querySelectorAll("a.rp-lang-option")).toHaveLength(1);
+    expect(document.querySelector('a[lang="hu"]')).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: "hu" } });
+    expect(document.querySelectorAll("a.rp-lang-option")).toHaveLength(1);
+    expect(document.querySelector('a[lang="hu"]')).toBeTruthy();
+
     fireEvent.change(search, { target: { value: "klingon" } });
     expect(document.querySelectorAll("a.rp-lang-option")).toHaveLength(0);
     expect(screen.getByRole("status").textContent).toBe("No match");
@@ -131,7 +144,7 @@ describe("LanguageSelector", () => {
     expect(onSelect).toHaveBeenCalledWith("ja");
     expect(screen.queryByRole("dialog", { name: "Select language" })).toBeNull();
 
-    // Reopen -> query is cleared so all 18 locales show
+    // Reopen -> query is cleared so all 19 locales show
     fireEvent.click(trigger);
     expect((screen.getByLabelText("Search language") as HTMLInputElement).value).toBe("");
     expect(document.querySelectorAll("a.rp-lang-option")).toHaveLength(LOCALES.length);

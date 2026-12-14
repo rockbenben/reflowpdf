@@ -21,7 +21,8 @@ export type LocaleCode =
   | "th"
   | "tr"
   | "vi"
-  | "bn";
+  | "bn"
+  | "hu";
 
 export interface LocaleMeta {
   code: LocaleCode;
@@ -36,6 +37,7 @@ export interface LocaleMeta {
 
 export const LOCALES: readonly LocaleMeta[] = manifest as readonly LocaleMeta[];
 export const DEFAULT_LOCALE: LocaleCode = "en";
+export const LOCALE_STORAGE_KEY = "ui-locale";
 
 export const LOCALE_MAP: Record<LocaleCode, LocaleMeta> = Object.fromEntries(
   LOCALES.map((item) => [item.code, item]),
@@ -75,7 +77,7 @@ export function resolveLocale(candidates: readonly string[]): LocaleCode {
 
 /**
  * Derive the current locale and deployment basePath from a URL pathname.
- * Supports both root deployments (`/`, `/ja/`) and subpath deployments (`/reflowpdf/`, `/reflowpdf/ja/`).
+ * Supports both root deployments (`/en/`, `/ja/`) and subpath deployments (`/reflowpdf/en/`, `/reflowpdf/ja/`).
  */
 export function parseLocaleFromPath(
   pathname: string,
@@ -87,7 +89,7 @@ export function parseLocaleFromPath(
 
   if (segments.length > 0) {
     const last = segments[segments.length - 1];
-    if (isSupportedLocale(last) && last !== DEFAULT_LOCALE) {
+    if (isSupportedLocale(last)) {
       const prefix = segments.slice(0, -1).join("/");
       return {
         locale: last,
@@ -107,7 +109,26 @@ export function parseLocaleFromPath(
 /** Build the canonical relative pathname for a locale given a normalized basePath. */
 export function buildLocalePath(basePath: string, locale: LocaleCode): string {
   const cleanBase = basePath.endsWith("/") ? basePath : `${basePath}/`;
-  return locale === DEFAULT_LOCALE ? cleanBase : `${cleanBase}${locale}/`;
+  return `${cleanBase}${locale}/`;
+}
+
+export type SiblingToolId = "aishort" | "prompt" | "toolbox" | "talk";
+
+/** Build the locale-aware URL for sibling tools in the newzone.top family. */
+export function buildSiblingToolUrl(id: SiblingToolId, locale: LocaleCode): string {
+  switch (id) {
+    case "aishort":
+      if (locale === "zh") return "https://www.aishort.top/";
+      if (locale === "zh-hant") return "https://www.aishort.top/zh-Hant";
+      if (locale === "id") return "https://www.aishort.top/ind";
+      return `https://www.aishort.top/${locale}`;
+    case "prompt":
+      return `https://prompt.newzone.top/${locale}`;
+    case "toolbox":
+      return `https://tools.newzone.top/${locale}`;
+    case "talk":
+      return `https://talk.newzone.top/${locale}`;
+  }
 }
 
 const BUNDLE_LOADERS: Record<LocaleCode, () => Promise<LocaleBundle>> = {
@@ -129,6 +150,7 @@ const BUNDLE_LOADERS: Record<LocaleCode, () => Promise<LocaleBundle>> = {
   tr: () => import("../locales/tr.json").then((m) => m.default),
   vi: () => import("../locales/vi.json").then((m) => m.default),
   bn: () => import("../locales/bn.json").then((m) => m.default),
+  hu: () => import("../locales/hu.json").then((m) => m.default),
 };
 
 const ANTD_LOCALE_LOADERS: Record<Exclude<LocaleCode, "en">, () => Promise<{ default: AntdLocale }>> = {
@@ -149,6 +171,7 @@ const ANTD_LOCALE_LOADERS: Record<Exclude<LocaleCode, "en">, () => Promise<{ def
   tr: () => import("antd/es/locale/tr_TR"),
   vi: () => import("antd/es/locale/vi_VN"),
   bn: () => import("antd/es/locale/bn_BD"),
+  hu: () => import("antd/es/locale/hu_HU"),
 };
 
 export async function loadLocaleBundle(locale: LocaleCode): Promise<LocaleBundle> {

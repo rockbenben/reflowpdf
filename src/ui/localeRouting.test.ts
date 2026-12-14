@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   LOCALES,
   buildLocalePath,
+  buildSiblingToolUrl,
   parseLocaleFromPath,
   resolveLocale,
 } from "./localeRouting.js";
@@ -49,6 +50,8 @@ describe("resolveLocale", () => {
     expect(resolveLocale(["pt-PT"])).toBe("pt");
     expect(resolveLocale(["es-MX"])).toBe("es");
     expect(resolveLocale(["ar-SA"])).toBe("ar");
+    expect(resolveLocale(["hu-HU"])).toBe("hu");
+    expect(resolveLocale(["hu"])).toBe("hu");
     expect(resolveLocale(["in-ID"])).toBe("id");
     expect(resolveLocale(["xx-YY", "ja-JP", "en-US"])).toBe("ja");
     expect(resolveLocale(["xx-YY"])).toBe("en");
@@ -60,11 +63,16 @@ describe("parseLocaleFromPath & buildLocalePath", () => {
   it("parses root and subpath locale URLs accurately", () => {
     expect(parseLocaleFromPath("/")).toEqual({ locale: "en", basePath: "/" });
     expect(parseLocaleFromPath("/index.html")).toEqual({ locale: "en", basePath: "/" });
+    expect(parseLocaleFromPath("/en/")).toEqual({ locale: "en", basePath: "/" });
+    expect(parseLocaleFromPath("/en")).toEqual({ locale: "en", basePath: "/" });
     expect(parseLocaleFromPath("/zh/")).toEqual({ locale: "zh", basePath: "/" });
     expect(parseLocaleFromPath("/zh")).toEqual({ locale: "zh", basePath: "/" });
     expect(parseLocaleFromPath("/zh-hant/")).toEqual({ locale: "zh-hant", basePath: "/" });
+    expect(parseLocaleFromPath("/hu/")).toEqual({ locale: "hu", basePath: "/" });
 
     expect(parseLocaleFromPath("/reflowpdf/")).toEqual({ locale: "en", basePath: "/reflowpdf/" });
+    expect(parseLocaleFromPath("/reflowpdf/en/")).toEqual({ locale: "en", basePath: "/reflowpdf/" });
+    expect(parseLocaleFromPath("/reflowpdf/en")).toEqual({ locale: "en", basePath: "/reflowpdf/" });
     expect(parseLocaleFromPath("/reflowpdf/ja/")).toEqual({ locale: "ja", basePath: "/reflowpdf/" });
     expect(parseLocaleFromPath("/reflowpdf/ja")).toEqual({ locale: "ja", basePath: "/reflowpdf/" });
     expect(parseLocaleFromPath("/reflowpdf/index.html", "fr")).toEqual({
@@ -73,11 +81,26 @@ describe("parseLocaleFromPath & buildLocalePath", () => {
     });
   });
 
-  it("builds canonical paths for default and non-default locales", () => {
-    expect(buildLocalePath("/", "en")).toBe("/");
+  it("builds canonical full-prefix paths for all locales including default", () => {
+    expect(buildLocalePath("/", "en")).toBe("/en/");
     expect(buildLocalePath("/", "ar")).toBe("/ar/");
-    expect(buildLocalePath("/reflowpdf/", "en")).toBe("/reflowpdf/");
+    expect(buildLocalePath("/", "hu")).toBe("/hu/");
+    expect(buildLocalePath("/reflowpdf/", "en")).toBe("/reflowpdf/en/");
     expect(buildLocalePath("/reflowpdf/", "zh-hant")).toBe("/reflowpdf/zh-hant/");
+  });
+});
+
+describe("buildSiblingToolUrl", () => {
+  it("builds locale-aware cross-links matching the newzone.top family", () => {
+    expect(buildSiblingToolUrl("toolbox", "en")).toBe("https://tools.newzone.top/en");
+    expect(buildSiblingToolUrl("prompt", "hu")).toBe("https://prompt.newzone.top/hu");
+    expect(buildSiblingToolUrl("talk", "zh-hant")).toBe("https://talk.newzone.top/zh-hant");
+
+    expect(buildSiblingToolUrl("aishort", "zh")).toBe("https://www.aishort.top/");
+    expect(buildSiblingToolUrl("aishort", "zh-hant")).toBe("https://www.aishort.top/zh-Hant");
+    expect(buildSiblingToolUrl("aishort", "id")).toBe("https://www.aishort.top/ind");
+    expect(buildSiblingToolUrl("aishort", "en")).toBe("https://www.aishort.top/en");
+    expect(buildSiblingToolUrl("aishort", "hu")).toBe("https://www.aishort.top/hu");
   });
 });
 
@@ -91,14 +114,14 @@ describe("formatMessage", () => {
   });
 });
 
-describe("18 locale bundles", () => {
+describe("19 locale bundles", () => {
   const localesDir = path.resolve(process.cwd(), "src/locales");
   const enJson = JSON.parse(readFileSync(path.join(localesDir, "en.json"), "utf8"));
   const enFlat = flattenStrings(enJson);
   const enKeys = Object.keys(enFlat).sort();
 
-  it("covers all 18 locales with identical keys, non-empty values, and matching placeholders", () => {
-    expect(LOCALES).toHaveLength(18);
+  it("covers all 19 locales with identical keys, non-empty values, and matching placeholders", () => {
+    expect(LOCALES).toHaveLength(19);
     const seenTitles = new Set<string>();
 
     for (const meta of LOCALES) {
