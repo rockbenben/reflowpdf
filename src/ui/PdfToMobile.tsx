@@ -10,6 +10,7 @@ import {
   Slider,
   Space,
   Switch,
+  Tabs,
   theme,
   Typography,
   Upload,
@@ -42,11 +43,10 @@ export interface PdfToMobileProps {
 
 type Phase = "idle" | "busy" | "done" | "error";
 
-/** Which description line to show for the currently-selected layout mode. */
-const LAYOUT_DESC: Record<"magnify" | "hybrid" | "split" | "preserve" | "reflow", keyof Messages> = {
+/** Which description line to show for the currently-selected auto layout mode. */
+const LAYOUT_DESC: Record<"magnify" | "hybrid" | "preserve" | "reflow", keyof Messages> = {
   magnify: "descMagnify",
   hybrid: "descHybrid",
-  split: "descSplit",
   preserve: "descPreserve",
   reflow: "descReflow",
 };
@@ -83,22 +83,25 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const [result, setResult] = useState<{ url: string; size: number; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [layout, setLayout] = useState<"magnify" | "preserve" | "reflow" | "hybrid" | "split">("magnify");
+  const [toolTab, setToolTab] = useState<"auto" | "split">("auto");
+  const [layout, setLayout] = useState<"magnify" | "preserve" | "reflow" | "hybrid">("magnify");
   const [device, setDevice] = useState<"phone" | "tablet">("phone");
   const [columns, setColumns] = useState<1 | 2 | 3 | 4 | "auto">("auto");
   const [fontScale, setFontScale] = useState(1);
   const [trimMargins, setTrimMargins] = useState(true);
   const [splitConfig, setSplitConfig] = useState<ColumnSplitConfig>(DEFAULT_SPLIT_CONFIG);
 
+  const effectiveLayout: ConvertOptions["layout"] = toolTab === "split" ? "split" : layout;
+
   const splitSkipError = useMemo(() => {
-    if (layout !== "split") return false;
+    if (toolTab !== "split") return false;
     try {
       parsePageRanges(splitConfig.skipPages);
       return false;
     } catch {
       return true;
     }
-  }, [layout, splitConfig.skipPages]);
+  }, [toolTab, splitConfig.skipPages]);
 
   const convertFn: ConvertFn = useMemo(
     () => convert ?? ((input, opts) => convertPdf(input, opts, engineConfig)),
@@ -166,7 +169,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       setPhase("error");
       return;
     }
-    if (layout === "split" && splitSkipError) {
+    if (toolTab === "split" && splitSkipError) {
       return;
     }
     // 32-bit wasm heap is limited; reject oversized input before loading it in.
@@ -198,12 +201,12 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       }
       const input = new Uint8Array(await file.arrayBuffer());
       const opts: ConvertOptions = {
-        layout,
+        layout: effectiveLayout,
         device,
         columns,
         fontScale,
         trimMargins,
-        ...(layout === "split" ? { split: splitConfig } : {}),
+        ...(toolTab === "split" ? { split: splitConfig } : {}),
         signal: ac.signal,
         onEngineProgress: ({ loaded, total, source }) => setEngine({ loaded, total, source }),
         onProgress: ({ page, total }) =>
@@ -217,7 +220,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       const blob = new Blob([out as BlobPart], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
       const suffix =
-        layout === "split" ? "-split.pdf" : device === "tablet" ? "-tablet.pdf" : "-mobile.pdf";
+        toolTab === "split" ? "-split.pdf" : device === "tablet" ? "-tablet.pdf" : "-mobile.pdf";
       const name = file.name.replace(/\.pdf$/i, "") + suffix;
       // Re-converting (e.g. after tweaking a layout option) replaces the result;
       // revoke the previous blob URL so it doesn't leak.
@@ -245,7 +248,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     } finally {
       abortRef.current = null;
     }
-  }, [file, layout, device, columns, fontScale, trimMargins, splitConfig, splitSkipError, convertFn, t]);
+  }, [file, toolTab, effectiveLayout, device, columns, fontScale, trimMargins, splitConfig, splitSkipError, convertFn, t]);
 
   // One status line while busy: engine bytes first (they dominate a first run),
   // then page progress.
@@ -293,97 +296,127 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           <p className="ant-upload-hint">{t("dragHintSub")}</p>
         </Upload.Dragger>
 
-        <div>
-          <Space wrap align="center" className="rp-layout-row">
-            <Typography.Text strong>{t("layout")}</Typography.Text>
-            <Segmented
-              value={layout}
-              onChange={(v) =>
-                changeSetting(() => setLayout(v as "magnify" | "preserve" | "reflow" | "hybrid" | "split"))
-              }
-              options={[
-                { label: t("layoutMagnify"), value: "magnify" },
-                { label: t("layoutHybrid"), value: "hybrid" },
-                { label: t("layoutSplit"), value: "split" },
-                { label: t("layoutPreserve"), value: "preserve" },
-                { label: t("layoutReflow"), value: "reflow" },
-              ]}
-            />
-          </Space>
-          <Typography.Paragraph className="rp-desc" type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
-            {t(LAYOUT_DESC[layout])}
-          </Typography.Paragraph>
-          <Typography.Paragraph className="rp-note" type="secondary" style={{ marginTop: 10, marginBottom: 0 }}>
-            {t("layoutComplexNote")}
-          </Typography.Paragraph>
-        </div>
-
-        {layout === "split" ? (
-          <ColumnSplitEditor
-            file={file}
-            value={splitConfig}
-            onChange={(next) => changeSetting(() => setSplitConfig(next))}
-            messages={messages}
-          />
-        ) : (
-          <Collapse
-            ghost
-            items={[
-              {
-                key: "adv",
-                label: t("advanced"),
-                children: (
-                  <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-                    <Space wrap>
-                      <Typography.Text>{t("device")}</Typography.Text>
+        <Tabs
+          className="rp-mode-tabs"
+          destroyOnHidden
+          activeKey={toolTab}
+          onChange={(k) => changeSetting(() => setToolTab(k as "auto" | "split"))}
+          items={[
+            {
+              key: "auto",
+              label: t("tabAuto"),
+              children: (
+                <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+                  <div>
+                    <Space wrap align="center" className="rp-layout-row">
+                      <Typography.Text strong>{t("layout")}</Typography.Text>
                       <Segmented
-                        value={device}
-                        onChange={(v) => changeSetting(() => setDevice(v as "phone" | "tablet"))}
+                        value={layout}
+                        onChange={(v) =>
+                          changeSetting(() =>
+                            setLayout(v as "magnify" | "preserve" | "reflow" | "hybrid"),
+                          )
+                        }
                         options={[
-                          { label: t("devicePhone"), value: "phone" },
-                          { label: t("deviceTablet"), value: "tablet" },
+                          { label: t("layoutMagnify"), value: "magnify" },
+                          { label: t("layoutHybrid"), value: "hybrid" },
+                          { label: t("layoutPreserve"), value: "preserve" },
+                          { label: t("layoutReflow"), value: "reflow" },
                         ]}
                       />
                     </Space>
-                    {layout === "reflow" && (
-                      <>
-                        <Space wrap>
-                          <Typography.Text>{t("columns")}</Typography.Text>
-                          <Select
-                            value={columns}
-                            style={{ width: 160 }}
-                            onChange={(v) => changeSetting(() => setColumns(v))}
-                            options={[
-                              { label: t("colAuto"), value: "auto" },
-                              { label: t("col1"), value: 1 },
-                              { label: t("col2"), value: 2 },
-                              { label: t("col3"), value: 3 },
-                              { label: t("col4"), value: 4 },
-                            ]}
-                          />
-                        </Space>
-                        <div>
-                          <Typography.Text>{t("fontScale")}: {fontScale.toFixed(1)}×</Typography.Text>
-                          <Slider
-                            min={0.6}
-                            max={2}
-                            step={0.1}
-                            value={fontScale}
-                            onChange={(v) => changeSetting(() => setFontScale(v))}
-                          />
-                        </div>
-                        <Space>
-                          <Switch checked={trimMargins} onChange={(v) => changeSetting(() => setTrimMargins(v))} />
-                          <Typography.Text>{t("trimMargins")}</Typography.Text>
-                        </Space>
-                      </>
-                    )}
-                  </Space>
-                ),
-              },
-            ]}
-          />
-        )}
+                    <Typography.Paragraph className="rp-desc" type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+                      {t(LAYOUT_DESC[layout])}
+                    </Typography.Paragraph>
+                    <Typography.Paragraph className="rp-note" type="secondary" style={{ marginTop: 10, marginBottom: 0 }}>
+                      {t("layoutComplexNote")}
+                    </Typography.Paragraph>
+                  </div>
+
+                  <Collapse
+                    ghost
+                    items={[
+                      {
+                        key: "adv",
+                        label: t("advanced"),
+                        children: (
+                          <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+                            <Space wrap>
+                              <Typography.Text>{t("device")}</Typography.Text>
+                              <Segmented
+                                value={device}
+                                onChange={(v) => changeSetting(() => setDevice(v as "phone" | "tablet"))}
+                                options={[
+                                  { label: t("devicePhone"), value: "phone" },
+                                  { label: t("deviceTablet"), value: "tablet" },
+                                ]}
+                              />
+                            </Space>
+                            {layout === "reflow" && (
+                              <>
+                                <Space wrap>
+                                  <Typography.Text>{t("columns")}</Typography.Text>
+                                  <Select
+                                    value={columns}
+                                    style={{ width: 160 }}
+                                    onChange={(v) => changeSetting(() => setColumns(v))}
+                                    options={[
+                                      { label: t("colAuto"), value: "auto" },
+                                      { label: t("col1"), value: 1 },
+                                      { label: t("col2"), value: 2 },
+                                      { label: t("col3"), value: 3 },
+                                      { label: t("col4"), value: 4 },
+                                    ]}
+                                  />
+                                </Space>
+                                <div>
+                                  <Typography.Text>{t("fontScale")}: {fontScale.toFixed(1)}×</Typography.Text>
+                                  <Slider
+                                    min={0.6}
+                                    max={2}
+                                    step={0.1}
+                                    value={fontScale}
+                                    onChange={(v) => changeSetting(() => setFontScale(v))}
+                                  />
+                                </div>
+                                <Space>
+                                  <Switch checked={trimMargins} onChange={(v) => changeSetting(() => setTrimMargins(v))} />
+                                  <Typography.Text>{t("trimMargins")}</Typography.Text>
+                                </Space>
+                              </>
+                            )}
+                          </Space>
+                        ),
+                      },
+                    ]}
+                  />
+                </Space>
+              ),
+            },
+            {
+              key: "split",
+              label: (
+                <span className="rp-tab-label">
+                  {t("layoutSplit")}
+                  <span className="rp-tab-badge">{t("tabSplitTag")}</span>
+                </span>
+              ),
+              children: (
+                <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+                  <Typography.Paragraph className="rp-desc" type="secondary" style={{ margin: 0 }}>
+                    {t("descSplit")}
+                  </Typography.Paragraph>
+                  <ColumnSplitEditor
+                    file={file}
+                    value={splitConfig}
+                    onChange={(next) => changeSetting(() => setSplitConfig(next))}
+                    messages={messages}
+                  />
+                </Space>
+              ),
+            },
+          ]}
+        />
 
         <div data-testid="convert-btn">
           <Button
@@ -396,7 +429,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           >
             {phase === "busy"
               ? `${t("converting")}…`
-              : layout === "split"
+              : toolTab === "split"
                 ? t("splitConvert")
                 : device === "tablet"
                   ? t("convertTablet")
@@ -446,7 +479,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                   icon={<DownloadOutlined />}
                   onClick={() => saveAs(result.url, result.name)}
                 >
-                  {layout === "split"
+                  {toolTab === "split"
                     ? t("splitDownload")
                     : device === "tablet"
                       ? t("downloadTablet")

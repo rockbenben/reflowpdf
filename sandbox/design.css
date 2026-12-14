@@ -148,11 +148,21 @@ body {
 .rp-priv { font-family: var(--mono); font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
 .rp-priv .r { width: 8px; height: 8px; border: 1.5px solid var(--reticle); border-radius: 50%; flex: none; }
 
-/* ---- column split editor --------------------------------------------- */
-.rp-split-editor {
-  border: 1px solid var(--line-2); border-radius: 10px; padding: 14px 16px;
-  background: var(--bg);
+/* ---- top-level mode tabs & column split editor ----------------------- */
+.rp-mode-tabs .ant-tabs-nav { margin-bottom: 14px; }
+.rp-mode-tabs .ant-tabs-nav::before { border-bottom-color: var(--line-2); }
+.rp-mode-tabs .ant-tabs-tab {
+  font-family: var(--disp); font-weight: 600; font-size: 15px;
+  padding: 8px 0 10px; color: var(--graphite-2);
 }
+.rp-tab-label { display: inline-flex; align-items: center; gap: 7px; }
+.rp-tab-badge {
+  font-family: var(--mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.04em;
+  padding: 2px 7px; border-radius: 9999px; line-height: 1.3;
+  background: var(--lens-soft); color: var(--lens);
+}
+
+.rp-split-editor { padding-top: 2px; }
 .rp-split-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .rp-split-field { display: flex; flex-direction: column; gap: 4px; }
 .rp-split-field .ant-input-number { width: 92px; }
@@ -248,9 +258,6 @@ body {
     width: 100%;
   }
   .rp-layout-row .ant-segmented-item { width: 100%; text-align: center; }
-  .rp-layout-row .ant-segmented-group > label.ant-segmented-item:nth-of-type(5):last-of-type {
-    grid-column: 1 / -1;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

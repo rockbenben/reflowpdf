@@ -20,6 +20,8 @@ export type MsgKey =
   | "layoutReflow"
   | "layoutHybrid"
   | "layoutSplit"
+  | "tabAuto"
+  | "tabSplitTag"
   | "descMagnify"
   | "descHybrid"
   | "descPreserve"
@@ -67,6 +69,7 @@ export type MsgKey =
   | "splitResetLines"
   | "splitConvert"
   | "splitDownload"
+  | "splitAdvanced"
   | "splitPreviewUnavailable";
 
 export type Messages = Record<MsgKey, string>;
@@ -92,6 +95,8 @@ export const zh: Messages = {
   layoutReflow: "重排文字",
   layoutHybrid: "智能混合",
   layoutSplit: "分栏裁切",
+  tabAuto: "自动适配",
+  tabSplitTag: "免引擎",
   // Per-mode descriptions — only the selected mode's line is shown.
   descMagnify:
     "保留原图文与颜色，自动识别栏目、每栏放大成一页，图 / 表 / 公式整块放大、不打散、阅读顺序不变。多栏论文效果最好；整页满宽单栏只贴合宽度、字不明显变大。",
@@ -146,6 +151,7 @@ export const zh: Messages = {
   splitResetLines: "重置等分线",
   splitConvert: "裁切并生成 PDF",
   splitDownload: "下载分栏版 PDF",
+  splitAdvanced: "更多裁切选项（重叠 / 跳页 / 折页顺序）",
   splitPreviewUnavailable: "当前环境无法渲染页面预览，仍可直接按配置裁切。",
 };
 
@@ -171,6 +177,8 @@ export const en: Messages = {
   layoutReflow: "Reflow text",
   layoutHybrid: "Smart hybrid",
   layoutSplit: "Column split",
+  tabAuto: "Auto reflow",
+  tabSplitTag: "Instant",
   // Per-mode descriptions — only the selected mode's line is shown.
   descMagnify:
     "Keeps the original text, colors and figures; auto-detects columns and enlarges each onto its own page — figures, tables and equations stay intact, reading order preserved. Best for multi-column papers; a full-width single-column page only fits to width (text isn't enlarged).",
@@ -225,5 +233,6 @@ export const en: Messages = {
   splitResetLines: "Reset lines",
   splitConvert: "Split into 1-column PDF",
   splitDownload: "Download split PDF",
+  splitAdvanced: "More split options (overlap / skip / order)",
   splitPreviewUnavailable: "Preview unavailable in this environment — you can still split using the settings above.",
 };

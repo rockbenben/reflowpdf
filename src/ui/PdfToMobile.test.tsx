@@ -18,7 +18,17 @@ afterEach(cleanup);
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]); // "%PDF-1"
 
 beforeAll(() => {
-  // jsdom lacks these; stub them for the component's blob/preview path.
+  // jsdom lacks these; stub them for antd Tabs' ResizeObserver and the blob/preview path.
+  if (typeof globalThis.ResizeObserver === "undefined") {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  }
   vi.stubGlobal("URL", {
     ...URL,
     createObjectURL: vi.fn(() => "blob:mock"),
@@ -349,7 +359,8 @@ describe("PdfToMobile", () => {
     expect(screen.getByTestId("split-editor")).toBeTruthy();
     expect(screen.queryByText(zh.advanced)).toBeNull();
 
-    // Toggle odd-page last-column-first option
+    // Expand advanced split options and toggle odd-page last-column-first
+    await user.click(screen.getByText(zh.splitAdvanced));
     await user.click(screen.getByLabelText(zh.splitOddCover));
     const convertBtn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
     await waitFor(() => expect(convertBtn.disabled).toBe(false));
@@ -373,6 +384,12 @@ describe("PdfToMobile", () => {
     expect(dlBtn.textContent).toContain(zh.splitDownload);
     fireEvent.click(dlBtn);
     expect(saveAs).toHaveBeenCalledWith(expect.anything(), "doc-split.pdf");
+
+    // Switching back to the Auto tab drops the stale split result and restores the 4-mode picker
+    await user.click(screen.getByText(zh.tabAuto));
+    expect(screen.queryByTestId("download-btn")).toBeNull();
+    expect(screen.getByText(zh.layoutMagnify)).toBeTruthy();
+    expect(await screen.findByText(zh.settingsChanged)).toBeTruthy();
   });
 
   it("prevents conversion and shows validation error when skipPages is invalid", async () => {
@@ -382,6 +399,7 @@ describe("PdfToMobile", () => {
     pickFile();
 
     await user.click(screen.getByText(zh.layoutSplit));
+    await user.click(screen.getByText(zh.splitAdvanced));
     const skipInput = screen.getByLabelText(zh.splitSkipPages);
     await user.type(skipInput, "9-3");
 

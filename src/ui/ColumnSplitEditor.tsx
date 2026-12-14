@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Input, InputNumber, Space, Switch, Typography } from "antd";
+import { Alert, Button, Collapse, Input, InputNumber, Space, Switch, Typography } from "antd";
 import {
   buildColumnOrder,
   detectColumnCuts,
@@ -285,54 +285,6 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
               }}
             />
           </label>
-          <label className="rp-split-field">
-            <Typography.Text>{messages.splitOverlap}</Typography.Text>
-            <InputNumber
-              aria-label={messages.splitOverlap}
-              min={0}
-              max={72}
-              value={value.overlapPt}
-              onChange={(v) => {
-                const ov = Math.min(72, Math.max(0, Number(v) || 0));
-                onChange({ ...value, overlapPt: ov });
-              }}
-            />
-          </label>
-          <label className="rp-split-field rp-split-skip">
-            <Typography.Text>{messages.splitSkipPages}</Typography.Text>
-            <Input
-              aria-label={messages.splitSkipPages}
-              placeholder={messages.splitSkipPlaceholder}
-              value={value.skipPages}
-              status={skipError ? "error" : undefined}
-              onChange={(e) => onChange({ ...value, skipPages: e.target.value })}
-            />
-          </label>
-        </div>
-
-        {skipError && (
-          <Typography.Text type="danger" data-testid="split-skip-error">
-            {messages.splitSkipInvalid}
-          </Typography.Text>
-        )}
-
-        <div className="rp-split-toggles">
-          <Space size="small">
-            <Switch
-              aria-label={messages.splitRtl}
-              checked={value.rtl}
-              onChange={(checked) => onChange({ ...value, rtl: checked })}
-            />
-            <Typography.Text>{messages.splitRtl}</Typography.Text>
-          </Space>
-          <Space size="small">
-            <Switch
-              aria-label={messages.splitOddCover}
-              checked={value.oddLastColFirst}
-              onChange={(checked) => onChange({ ...value, oddLastColFirst: checked })}
-            />
-            <Typography.Text>{messages.splitOddCover}</Typography.Text>
-          </Space>
         </div>
 
         {previewReady && numPages > 0 && (
@@ -472,6 +424,69 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
               ))}
             </div>
           </>
+        )}
+
+        <Collapse
+          ghost
+          items={[
+            {
+              key: "split-adv",
+              label: messages.splitAdvanced,
+              children: (
+                <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+                  <div className="rp-split-controls">
+                    <label className="rp-split-field">
+                      <Typography.Text>{messages.splitOverlap}</Typography.Text>
+                      <InputNumber
+                        aria-label={messages.splitOverlap}
+                        min={0}
+                        max={72}
+                        value={value.overlapPt}
+                        onChange={(v) => {
+                          const ov = Math.min(72, Math.max(0, Number(v) || 0));
+                          onChange({ ...value, overlapPt: ov });
+                        }}
+                      />
+                    </label>
+                    <label className="rp-split-field rp-split-skip">
+                      <Typography.Text>{messages.splitSkipPages}</Typography.Text>
+                      <Input
+                        aria-label={messages.splitSkipPages}
+                        placeholder={messages.splitSkipPlaceholder}
+                        value={value.skipPages}
+                        status={skipError ? "error" : undefined}
+                        onChange={(e) => onChange({ ...value, skipPages: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <div className="rp-split-toggles">
+                    <Space size="small">
+                      <Switch
+                        aria-label={messages.splitRtl}
+                        checked={value.rtl}
+                        onChange={(checked) => onChange({ ...value, rtl: checked })}
+                      />
+                      <Typography.Text>{messages.splitRtl}</Typography.Text>
+                    </Space>
+                    <Space size="small">
+                      <Switch
+                        aria-label={messages.splitOddCover}
+                        checked={value.oddLastColFirst}
+                        onChange={(checked) => onChange({ ...value, oddLastColFirst: checked })}
+                      />
+                      <Typography.Text>{messages.splitOddCover}</Typography.Text>
+                    </Space>
+                  </div>
+                </Space>
+              ),
+            },
+          ]}
+        />
+
+        {skipError && (
+          <Typography.Text type="danger" data-testid="split-skip-error">
+            {messages.splitSkipInvalid}
+          </Typography.Text>
         )}
       </Space>
     </div>
