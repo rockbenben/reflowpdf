@@ -131,56 +131,124 @@ body {
   position: relative;
 }
 
-.rp-lang-menu {
+.rp-lang-panel {
   position: absolute;
-  inset-block-start: calc(100% + 6px);
+  inset-block-start: calc(100% + 8px);
   inset-inline-end: 0;
   z-index: 1050;
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  min-width: 210px;
-  max-height: 360px;
-  overflow-y: auto;
-  border-radius: 12px;
+  width: min(600px, calc(100vw - 32px));
+  padding: 14px;
+  border-radius: 14px;
   border: 1px solid var(--line);
   background: var(--panel);
   box-shadow: var(--shadow-workbench);
 }
 
-.rp-lang-item-link {
+.rp-lang-search {
+  margin-bottom: 10px;
+}
+
+.rp-lang-scroll {
+  max-height: min(360px, calc(100dvh - 150px));
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-block-end: 2px;
+}
+
+.rp-lang-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rp-lang-option.ant-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 7px 10px;
+  gap: 6px;
+  width: 100%;
+  height: 34px;
+  padding-inline: 10px;
   border-radius: 8px;
+  text-align: start;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.rp-lang-option.ant-btn:not(.is-active) {
   color: var(--graphite);
-  font-size: 13.5px;
-  text-decoration: none;
-  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.rp-lang-item-link:hover {
+.rp-lang-option.ant-btn:not(.is-active):hover {
   background: var(--bg);
 }
 
-.rp-lang-item-link:focus-visible {
-  background: var(--bg);
+.rp-lang-option.ant-btn:focus-visible {
   outline: 2px solid var(--lens);
   outline-offset: -2px;
 }
 
-.rp-lang-item-link.is-active {
-  background: var(--lens-soft);
-  color: var(--lens);
-  font-weight: 600;
+.rp-lang-option-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-inline-size: 0;
+  overflow: hidden;
 }
 
-.rp-lang-code {
+.rp-lang-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+}
+
+.rp-lang-option-code {
+  flex: none;
   font-family: var(--mono);
   font-size: 11px;
   color: var(--muted);
+  opacity: 0.85;
+  unicode-bidi: isolate;
+}
+
+.rp-lang-option.is-active .rp-lang-option-code {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.rp-lang-option-check {
+  flex: none;
+  font-size: 12px;
+}
+
+.rp-lang-empty {
+  padding: 16px 8px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.rp-lang-drawer-section {
+  border-start-start-radius: 16px;
+  border-start-end-radius: 16px;
+}
+
+.rp-lang-drawer-body {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.rp-lang-drawer .rp-lang-scroll {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.rp-lang-drawer .rp-lang-option.ant-btn {
+  height: 40px;
 }
 
 .rp-gh-link {
@@ -1227,6 +1295,30 @@ body {
   }
 }
 
+@media (max-width: 767px) {
+  .rp-lang-label,
+  .rp-lang-caret {
+    display: none;
+  }
+
+  .rp-lang-btn {
+    min-width: 38px;
+    min-height: 38px;
+    padding-inline: 0;
+    gap: 0;
+    justify-content: center;
+  }
+
+  .rp-gh-link {
+    width: 38px;
+    height: 38px;
+  }
+
+  .rp-lang-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 720px) {
   .rp-trust-pill {
     display: none;
@@ -1252,6 +1344,12 @@ body {
 
   .rp-preview {
     height: 340px;
+  }
+}
+
+@media (max-width: 575px) {
+  .rp-lang-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

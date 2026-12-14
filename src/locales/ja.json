@@ -106,6 +106,8 @@
     "toolsTitle": "関連ツール",
     "githubAria": "GitHub でソースコードを見る",
     "langSwitcherAria": "言語を選択",
+    "langSearchPlaceholder": "言語を検索",
+    "langNoMatch": "該当なし",
     "jsonLdFeatures": [
       "段組み拡大",
       "ハイブリッド",

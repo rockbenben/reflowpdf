@@ -106,6 +106,8 @@
     "toolsTitle": "更多工具",
     "githubAria": "在 GitHub 查看源码",
     "langSwitcherAria": "选择语言",
+    "langSearchPlaceholder": "搜索语言",
+    "langNoMatch": "无匹配结果",
     "jsonLdFeatures": [
       "放大阅读",
       "智能混合",

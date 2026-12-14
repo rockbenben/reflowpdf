@@ -106,6 +106,8 @@
     "toolsTitle": "Другие инструменты",
     "githubAria": "Исходный код на GitHub",
     "langSwitcherAria": "Выбрать язык",
+    "langSearchPlaceholder": "Поиск языка",
+    "langNoMatch": "Нет совпадений",
     "jsonLdFeatures": [
       "Увеличение",
       "Умный гибрид",

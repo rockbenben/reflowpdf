@@ -106,6 +106,8 @@
     "toolsTitle": "เครื่องมือเพิ่มเติม",
     "githubAria": "ดูซอร์สโค้ดบน GitHub",
     "langSwitcherAria": "เลือกภาษา",
+    "langSearchPlaceholder": "ค้นหาภาษา",
+    "langNoMatch": "ไม่พบผลลัพธ์",
     "jsonLdFeatures": [
       "ขยายคอลัมน์",
       "ไฮบริดอัจฉริยะ",

@@ -106,6 +106,8 @@
     "toolsTitle": "আরও টুল",
     "githubAria": "GitHub-এ সোর্স কোড দেখুন",
     "langSwitcherAria": "ভাষা নির্বাচন করুন",
+    "langSearchPlaceholder": "ভাষা খুঁজুন",
+    "langNoMatch": "কোনো ফলাফল নেই",
     "jsonLdFeatures": [
       "বড় করুন",
       "স্মার্ট হাইব্রিড",

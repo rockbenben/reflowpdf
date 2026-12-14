@@ -106,6 +106,8 @@
     "toolsTitle": "Autres outils",
     "githubAria": "Voir le code source sur GitHub",
     "langSwitcherAria": "Choisir la langue",
+    "langSearchPlaceholder": "Rechercher une langue",
+    "langNoMatch": "Aucun résultat",
     "jsonLdFeatures": [
       "Agrandir",
       "Hybride malin",

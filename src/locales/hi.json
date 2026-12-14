@@ -106,6 +106,8 @@
     "toolsTitle": "अन्य टूल",
     "githubAria": "GitHub पर सोर्स कोड देखें",
     "langSwitcherAria": "भाषा चुनें",
+    "langSearchPlaceholder": "भाषा खोजें",
+    "langNoMatch": "कोई परिणाम नहीं",
     "jsonLdFeatures": [
       "बड़ा करें",
       "स्मार्ट हाइब्रिड",

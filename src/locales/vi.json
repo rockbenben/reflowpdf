@@ -106,6 +106,8 @@
     "toolsTitle": "Công cụ khác",
     "githubAria": "Xem mã nguồn trên GitHub",
     "langSwitcherAria": "Chọn ngôn ngữ",
+    "langSearchPlaceholder": "Tìm ngôn ngữ",
+    "langNoMatch": "Không có kết quả",
     "jsonLdFeatures": [
       "Phóng to cột",
       "Kết hợp thông minh",

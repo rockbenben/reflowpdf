@@ -106,6 +106,8 @@
     "toolsTitle": "أدوات أخرى",
     "githubAria": "عرض الكود المصدري على GitHub",
     "langSwitcherAria": "اختيار اللغة",
+    "langSearchPlaceholder": "ابحث عن لغة",
+    "langNoMatch": "لا نتائج",
     "jsonLdFeatures": [
       "تكبير الأعمدة",
       "هجين ذكي",

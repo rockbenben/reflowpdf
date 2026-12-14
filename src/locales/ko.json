@@ -106,6 +106,8 @@
     "toolsTitle": "더 많은 도구",
     "githubAria": "GitHub에서 소스 코드 보기",
     "langSwitcherAria": "언어 선택",
+    "langSearchPlaceholder": "언어 검색",
+    "langNoMatch": "일치하는 항목 없음",
     "jsonLdFeatures": [
       "단 확대",
       "스마트 하이브리드",

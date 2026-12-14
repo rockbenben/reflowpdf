@@ -106,6 +106,8 @@
     "toolsTitle": "Diğer araçlar",
     "githubAria": "GitHub'da kaynak kodu görüntüle",
     "langSwitcherAria": "Dil seç",
+    "langSearchPlaceholder": "Dil ara",
+    "langNoMatch": "Eşleşme yok",
     "jsonLdFeatures": [
       "Büyüt",
       "Akıllı hibrit",

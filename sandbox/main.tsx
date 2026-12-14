@@ -1,12 +1,12 @@
-import { StrictMode, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Button, ConfigProvider } from "antd";
+import { ConfigProvider } from "antd";
 import type { Locale as AntdLocale } from "antd/es/locale";
-import { DownOutlined, GithubOutlined, GlobalOutlined } from "@ant-design/icons";
+import { GithubOutlined } from "@ant-design/icons";
+import { LanguageSelector } from "../src/ui/LanguageSelector.js";
 import { PdfToMobile } from "../src/ui/PdfToMobile.js";
 import { type LocaleBundle } from "../src/ui/messages.js";
 import {
-  LOCALES,
   buildLocalePath,
   getLocaleMeta,
   loadAntdLocale,
@@ -82,8 +82,6 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
   const [lang, setLang] = useState<LocaleCode>(initialLocale);
   const [bundle, setBundle] = useState<LocaleBundle>(initialBundle);
   const [antdLocale, setAntdLocale] = useState<AntdLocale>(initialAntdLocale);
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const langWrapRef = useRef<HTMLDivElement | null>(null);
   const reqIdRef = useRef(0);
 
   const meta = getLocaleMeta(lang);
@@ -105,7 +103,7 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
     if (updateHistory) {
       const targetUrl = buildLocalePath(basePath, nextLang);
       if (location.pathname !== targetUrl) {
-        history.pushState(null, "", targetUrl);
+        history.pushState(null, "", `${targetUrl}${location.search}${location.hash}`);
       }
     }
   }, []);
@@ -135,24 +133,6 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
     }
   }, [meta, shell.pageTitle, shell.metaDescription]);
 
-  useEffect(() => {
-    if (!langMenuOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (langWrapRef.current && !langWrapRef.current.contains(e.target as Node)) {
-        setLangMenuOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLangMenuOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [langMenuOpen]);
-
   return (
     <ConfigProvider theme={opticalTheme} locale={antdLocale} direction={meta.dir}>
       <div className="rp" dir={meta.dir}>
@@ -166,52 +146,16 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
               <i aria-hidden="true" />
               {shell.trust}
             </span>
-            <div className="rp-lang-wrap" ref={langWrapRef}>
-              <Button
-                size="small"
-                className="rp-lang-btn"
-                icon={<GlobalOutlined />}
-                aria-label={shell.langSwitcherAria}
-                aria-haspopup="menu"
-                aria-expanded={langMenuOpen}
-                onClick={() => setLangMenuOpen((v) => !v)}
-              >
-                <span>{meta.nativeName}</span>
-                <DownOutlined className="rp-lang-caret" />
-              </Button>
-              {langMenuOpen && (
-                <ul className="rp-lang-menu" role="menu" aria-label={shell.langSwitcherAria}>
-                  {LOCALES.map((item) => {
-                    const href = buildLocalePath(basePath, item.code);
-                    const isCurrent = item.code === lang;
-                    return (
-                      <li key={item.code} role="none">
-                        <a
-                          role="menuitem"
-                          className={`rp-lang-item-link${isCurrent ? " is-active" : ""}`}
-                          href={href}
-                          hrefLang={item.hreflang}
-                          lang={item.htmlLang}
-                          dir={item.dir}
-                          aria-current={isCurrent ? "page" : undefined}
-                          onClick={(e: MouseEvent<HTMLAnchorElement>) => {
-                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                            e.preventDefault();
-                            setLangMenuOpen(false);
-                            if (!isCurrent) {
-                              void applyLocale(item.code, true);
-                            }
-                          }}
-                        >
-                          <span>{item.nativeName}</span>
-                          <span className="rp-lang-code">{item.hreflang}</span>
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
+            <LanguageSelector
+              currentLocale={lang}
+              basePath={basePath}
+              labels={{
+                selectLanguage: shell.langSwitcherAria,
+                searchLanguage: shell.langSearchPlaceholder,
+                noMatch: shell.langNoMatch,
+              }}
+              onSelect={(code) => void applyLocale(code, true)}
+            />
             <a
               className="rp-gh-link"
               href={__REPO_URL__}

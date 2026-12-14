@@ -106,6 +106,8 @@
     "toolsTitle": "Alat lainnya",
     "githubAria": "Lihat kode sumber di GitHub",
     "langSwitcherAria": "Pilih bahasa",
+    "langSearchPlaceholder": "Cari bahasa",
+    "langNoMatch": "Tidak ada hasil",
     "jsonLdFeatures": [
       "Perbesar",
       "Hibrida pintar",
