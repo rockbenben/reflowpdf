@@ -7,7 +7,7 @@
  *   - 17 locales at `sandbox-dist/<code>/index.html` (`/<code>/`)
  * All pages share the same built JS/CSS/WASM assets via relative paths (`./` vs `../`).
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -256,8 +256,12 @@ async function main() {
     `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`,
     "utf8",
   );
+  await copyFile(path.join(ROOT, "edgeone.json"), path.join(DIST_DIR, "edgeone.json"));
+  await writeFile(path.join(DIST_DIR, ".nojekyll"), "", "utf8");
 
-  console.log(`Generated ${manifest.length} localized HTML pages, sitemap.xml, and robots.txt in sandbox-dist/`);
+  console.log(
+    `Generated ${manifest.length} localized HTML pages, sitemap.xml, robots.txt, edgeone.json, and .nojekyll in sandbox-dist/`,
+  );
 }
 
 main().catch((err) => {
