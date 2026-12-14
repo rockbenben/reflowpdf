@@ -32,14 +32,15 @@ ReflowPDF 解决的是「PDF 在手机上字太小、要不停缩放」的问题
 - ⚠️ **单栏满宽的密集文档**，想「既保留版面又把字变大」做不到——信息密度的物理限制。要忠实版面用「保留原版式」(字不变大)，要最大字用「重排文字」(会打散版面)。
 - ⚠️ **扫描件**(无文字层):「智能混合」自动退回「放大阅读」;「重排文字」需 OCR，当前不做。
 
-## 四种排版模式
+## 五种排版模式
 
-| 模式               | 效果                                                                   | 阅读顺序 / 图表           | 适用                |
-| ------------------ | ---------------------------------------------------------------------- | ------------------------- | ------------------- |
-| **放大阅读**(默认) | 保留颜色与矢量，自动识别栏目，每块放大成一页；单栏页退化为适配宽度        | 保留；图表整块放大、不打散 | 多栏 / 带图表的论文 |
-| **智能混合**       | 逐页切分:双栏区块保矢量放大、全宽区块(标题 / 摘要)转大字(仅电子版 PDF) | 保留；双栏保矢量           | 页内单双混合的论文  |
-| **保留原版式**     | 整页适配手机宽度，一页对一页，矢量 + 彩色，但字偏小                       | 保留                      | 忠实预览            |
-| **重排文字**       | 字最大、单栏好读，但会栅格化、丢色、打散版面，复杂表格可能变乱           | 保留但打散版面            | 纯文字长文          |
+| 模式               | 效果                                                                                 | 阅读顺序 / 图表           | 适用                         |
+| ------------------ | ------------------------------------------------------------------------------------ | ------------------------- | ---------------------------- |
+| **放大阅读**(默认) | 保留颜色与矢量，自动识别栏目，每块放大成一页；单栏页退化为适配宽度                     | 保留；图表整块放大、不打散 | 多栏 / 带图表的论文          |
+| **智能混合**       | 逐页切分:双栏区块保矢量放大、全宽区块(标题 / 摘要)转大字(仅电子版 PDF)               | 保留；双栏保矢量           | 页内单双混合的论文           |
+| **分栏裁切**       | 纯矢量无损切分（免下 36MB 引擎，秒级完成）：自定义 N×M 网格与可拖拽红线、裁白边       | 保留；100% 原矢量与书签链接 | 3 栏 / 4 栏排版、三折页手册  |
+| **保留原版式**     | 整页适配手机宽度，一页对一页，矢量 + 彩色，但字偏小                                    | 保留                      | 忠实预览                     |
+| **重排文字**       | 字最大、单栏好读，但会栅格化、丢色、打散版面，复杂表格可能变乱                         | 保留但打散版面            | 纯文字长文                   |
 
 > 🔒 隐私：转换在浏览器里通过 WebAssembly 完成，PDF **不上传**任何服务器。
 
@@ -100,7 +101,8 @@ npm run make:sample         # 用无头 Chrome 把 test/sample-paper.html 打成
 ```text
 src/engine/   引擎:flags(选项→CLI 参数)· convertPdf(主线程 API)· worker/protocol(Worker)· engineBytes(引擎下载/本机缓存)· runNode(Node 测试)
               智能混合:segment(纯切分)· segmentPdf(pdf.js 抽坐标)· hybrid(编排)· pdfCompose(pdf-lib 合并)
-src/ui/       antd6 组件(主题 token 深度定制)+ 多语言文案
+              分栏裁切:columnSplit(pdf-lib 纯矢量 N×M 裁切、多栏缝隙自动检测、/Rotate 与书签/链接保留)
+src/ui/       antd6 组件(主题 token 深度定制)+ ColumnSplitEditor(拖拽栏线编辑器)+ 多语言文案
 sandbox/      浏览器 demo(Vite + GitHub Pages)
 scripts/      fetch-src.sh · build.sh(宿主机)· in-docker.sh(容器内 emcc 构建)
 wasm/         config.h(开关第三方库)· shim.c(字体桩函数)
@@ -117,16 +119,18 @@ import { convertPdf } from "./src/engine/convertPdf";
 const out = await convertPdf(
   pdfBytes, // Uint8Array
   {
-    layout: "magnify", // "magnify"(默认) | "hybrid" | "preserve" | "reflow"
+    layout: "magnify", // "magnify"(默认) | "hybrid" | "split" | "preserve" | "reflow"
     device: "phone", // "phone" | "tablet" | { width, height, dpi }
     onNotice: (code) => {}, // 非致命提示,如 "noTextLayerFallback"
     // 引擎字节进度:total 为 0 表示长度未知,source 区分新下载与本机缓存
     onEngineProgress: ({ loaded, total, source }) => {},
     signal: controller.signal, // 取消:终止 worker,promise 以 AbortError 拒绝
     // 以下仅 reflow 模式生效:
-    columns: "auto", // 1 | 2 | "auto"
+    columns: "auto", // 1 | 2 | 3 | 4 | "auto"
     fontScale: 1.0, // 字号倍数
     trimMargins: true,
+    // 以下仅 split 模式生效:
+    split: { columns: 3, rows: 1, oddLastColFirst: false },
     onProgress: ({ page, total }) => console.log(`${page}/${total}`),
   },
   {
@@ -156,7 +160,7 @@ const out = await convertPdf(
 - [k2pdfopt](https://www.willus.com/k2pdfopt/)(willus.com) —— **GPL-3.0**
 
 二者的强 copyleft 决定了整体分发受 AGPL-3.0 约束(完整文本见 [`LICENSE`](./LICENSE))。
-感谢 willus.com 的 k2pdfopt 与 Artifex 的 MuPDF。
+感谢 willus.com 的 k2pdfopt 与 Artifex 的 MuPDF；「分栏裁切」模式的交互式裁剪思路借鉴自 [mrfragger/pdf-bookmark-editor](https://github.com/mrfragger/pdf-bookmark-editor)（`pdfcolumnsplitter.html`，MIT）。
 
 ## 关于 365 开源计划
 

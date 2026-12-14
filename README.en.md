@@ -33,14 +33,15 @@ ReflowPDF fixes "the PDF text is too small on my phone, I keep pinch-zooming" �
 - ⚠️ **A single-column, full-width dense document** can't both keep its layout and get bigger text — an information-density limit. "Smart hybrid" lifts this for born-digital PDFs by reflowing only the full-width regions; otherwise use "Preserve layout" for a faithful view (text stays small) or "Reflow text" for the biggest type (breaks layout).
 - ⚠️ **Scans** (no text layer): "Smart hybrid" falls back to "Magnify"; "Reflow text" would need OCR, which isn't done yet.
 
-## Four layout modes
+## Five layout modes
 
-| Mode                  | Effect                                                                                                                                    | Reading order / figures                      | Best for                           |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------- |
-| **Magnify** (default) | Native vector + color kept; auto-detects columns and enlarges each region onto its own page; single-column pages fall back to fit-width   | preserved; figures enlarged as intact blocks | multi-column / papers with figures |
-| **Smart hybrid**      | Per-page split: two-column regions kept as magnified vector, full-width regions (title/abstract) turned into big text (born-digital only) | preserved; two-column stays vector           | pages mixing single & two-column   |
-| **Preserve layout**   | Each page → one page scaled to phone width, vector + color, but text is small                                                             | preserved                                    | faithful preview                   |
-| **Reflow text**       | Biggest, single-column text — but rasterizes, drops color, breaks layout; complex tables may garble                                       | preserved but layout broken                  | plain prose                        |
+| Mode                  | Effect                                                                                                                                    | Reading order / figures                               | Best for                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------- |
+| **Magnify** (default) | Native vector + color kept; auto-detects columns and enlarges each region onto its own page; single-column pages fall back to fit-width   | preserved; figures enlarged as intact blocks          | multi-column / papers with figures    |
+| **Smart hybrid**      | Per-page split: two-column regions kept as magnified vector, full-width regions (title/abstract) turned into big text (born-digital only) | preserved; two-column stays vector                    | pages mixing single & two-column      |
+| **Column split**      | Lossless vector N×M grid split (no 36MB WASM download, instant) with draggable cut lines and margin trim                                  | preserved; 100% vector, bookmarks & links kept intact | 3/4-column PDFs & tri-fold brochures  |
+| **Preserve layout**   | Each page → one page scaled to phone width, vector + color, but text is small                                                             | preserved                                             | faithful preview                      |
+| **Reflow text**       | Biggest, single-column text — but rasterizes, drops color, breaks layout; complex tables may garble                                       | preserved but layout broken                           | plain prose                           |
 
 > 🔒 Privacy: conversion runs in the browser via WebAssembly; your PDF is **never uploaded**.
 
@@ -93,11 +94,12 @@ import { convertPdf } from "./src/engine/convertPdf";
 const out = await convertPdf(
   pdfBytes,
   {
-    layout: "magnify", // "magnify" (default) | "hybrid" | "preserve" | "reflow"
+    layout: "magnify", // "magnify" (default) | "hybrid" | "split" | "preserve" | "reflow"
     device: "phone", // "phone" | "tablet" | { width, height, dpi }
-    columns: "auto",
+    columns: "auto", // 1 | 2 | 3 | 4 | "auto" (reflow-only)
     fontScale: 1.0,
     trimMargins: true, // reflow-only
+    split: { columns: 3, rows: 1, oddLastColFirst: false }, // split-only
     onProgress: ({ page, total }) => console.log(`${page}/${total}`),
     onNotice: (code) => {}, // non-fatal notices, e.g. "noTextLayerFallback"
     onEngineProgress: ({ loaded, total, source }) => {}, // engine bytes; total 0 = unknown length
@@ -126,7 +128,8 @@ Released under **AGPL-3.0**, because the distributed `.wasm` bundles
 [MuPDF](https://mupdf.com/) (**AGPL-3.0** / commercial) and
 [k2pdfopt](https://www.willus.com/k2pdfopt/) (**GPL-3.0**); their strong copyleft governs
 the whole distribution (see [`LICENSE`](./LICENSE)). Thanks to willus.com (k2pdfopt) and
-Artifex (MuPDF).
+Artifex (MuPDF). The interactive "Column split" mode was inspired by
+[mrfragger/pdf-bookmark-editor](https://github.com/mrfragger/pdf-bookmark-editor) (`pdfcolumnsplitter.html`, MIT).
 
 ## About the 365 Open Source Plan
 

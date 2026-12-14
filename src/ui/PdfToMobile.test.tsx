@@ -338,4 +338,57 @@ describe("PdfToMobile", () => {
 
     expect(await screen.findByText(zh.errEngine)).toBeTruthy();
   });
+
+  it("shows column-split controls, forwards split options, and names download -split.pdf", async () => {
+    const convert = vi.fn().mockResolvedValue(PDF);
+    const user = userEvent.setup();
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+
+    await user.click(screen.getByText(zh.layoutSplit));
+    expect(screen.getByTestId("split-editor")).toBeTruthy();
+    expect(screen.queryByText(zh.advanced)).toBeNull();
+
+    // Toggle odd-page last-column-first option
+    await user.click(screen.getByLabelText(zh.splitOddCover));
+    const convertBtn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
+    await waitFor(() => expect(convertBtn.disabled).toBe(false));
+    fireEvent.click(convertBtn);
+
+    await waitFor(() => expect(convert).toHaveBeenCalledTimes(1));
+    expect(convert).toHaveBeenCalledWith(
+      expect.any(Uint8Array),
+      expect.objectContaining({
+        layout: "split",
+        split: expect.objectContaining({
+          columns: 3,
+          rows: 1,
+          oddLastColFirst: true,
+        }),
+      }),
+    );
+
+    await screen.findByText(zh.resultTitle);
+    const dlBtn = screen.getByTestId("download-btn").querySelector("button")!;
+    expect(dlBtn.textContent).toContain(zh.splitDownload);
+    fireEvent.click(dlBtn);
+    expect(saveAs).toHaveBeenCalledWith(expect.anything(), "doc-split.pdf");
+  });
+
+  it("prevents conversion and shows validation error when skipPages is invalid", async () => {
+    const convert = vi.fn().mockResolvedValue(PDF);
+    const user = userEvent.setup();
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+
+    await user.click(screen.getByText(zh.layoutSplit));
+    const skipInput = screen.getByLabelText(zh.splitSkipPages);
+    await user.type(skipInput, "9-3");
+
+    expect(await screen.findByTestId("split-skip-error")).toBeTruthy();
+    const convertBtn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
+    expect(convertBtn.disabled).toBe(true);
+    fireEvent.click(convertBtn);
+    expect(convert).not.toHaveBeenCalled();
+  });
 });

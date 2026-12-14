@@ -63,6 +63,19 @@ self.addEventListener("message", async (ev: MessageEvent<MainToWorker>) => {
   // and with a plain "1 pages written to …" for one that has none (a scan).
   let sawWords = false;
   try {
+    // Lossless column split runs purely via pdf-lib without touching the 36MB
+    // k2pdfopt WASM binary — check it before loading the engine.
+    if (opts.layout === "split") {
+      const { splitPdfColumns } = await import("./columnSplit.js");
+      const inBytes = new Uint8Array(input);
+      const out = await splitPdfColumns(inBytes, opts.split, (page, total) =>
+        post({ type: "progress", id, page, total }),
+      );
+      const buf = out.slice().buffer;
+      post({ type: "done", id, output: buf }, [buf]);
+      return;
+    }
+
     // Phase 1 — bring the engine up. A failure here is the environment's fault
     // (no network, a host that serves the wrong bytes, blocked storage), not
     // the document's, so it is reported under its own marker and the UI can

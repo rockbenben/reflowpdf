@@ -1,0 +1,228 @@
+import { describe, it, expect, vi } from "vitest";
+import { PDFDocument, PDFName, degrees } from "pdf-lib";
+import {
+  evenCuts,
+  parsePageRanges,
+  buildColumnOrder,
+  computeTileBox,
+  detectColumnCuts,
+  splitPdfColumns,
+} from "./columnSplit.js";
+import type { TextItem } from "./segment.js";
+
+describe("evenCuts", () => {
+  it("generates evenly spaced cuts and clamps count to 1..12", () => {
+    expect(evenCuts(3)).toEqual([0, 1 / 3, 2 / 3, 1]);
+    expect(evenCuts(0)).toEqual([0, 1]);
+    expect(evenCuts(99)).toHaveLength(13);
+  });
+});
+
+describe("parsePageRanges", () => {
+  it("parses single pages, ranges, and whitespace", () => {
+    expect(Array.from(parsePageRanges(""))).toEqual([]);
+    expect(Array.from(parsePageRanges("1, 3-5, 8"))).toEqual([1, 3, 4, 5, 8]);
+  });
+
+  it("rejects 0, reversed ranges, and malformed tokens", () => {
+    expect(() => parsePageRanges("0")).toThrow();
+    expect(() => parsePageRanges("9-8")).toThrow();
+    expect(() => parsePageRanges("1, abc")).toThrow();
+  });
+});
+
+describe("buildColumnOrder", () => {
+  it("handles LTR, RTL, oddLastColFirst, and combined RTL + oddLastColFirst without double reversal", () => {
+    // 3 columns: visual 0, 1, 2
+    expect(buildColumnOrder(3, { pageNum1: 1 })).toEqual([0, 1, 2]);
+    expect(buildColumnOrder(3, { rtl: true, pageNum1: 1 })).toEqual([2, 1, 0]);
+    // Odd page moves last column in reading order to front
+    expect(buildColumnOrder(3, { oddLastColFirst: true, pageNum1: 1 })).toEqual([2, 0, 1]);
+    // Even page keeps normal order
+    expect(buildColumnOrder(3, { oddLastColFirst: true, pageNum1: 2 })).toEqual([0, 1, 2]);
+    // RTL reading order is [2, 1, 0]; last in reading order is visual 0 → moved to front: [0, 2, 1]
+    expect(buildColumnOrder(3, { rtl: true, oddLastColFirst: true, pageNum1: 1 })).toEqual([0, 2, 1]);
+  });
+});
+
+describe("computeTileBox", () => {
+  const box = { x: 0, y: 0, width: 600, height: 800 };
+
+  it("maps top-left visual fractions to PDF bottom-left coordinates for 0° rotation", () => {
+    // Middle column, top half
+    expect(computeTileBox(box, 0, 1 / 3, 2 / 3, 0, 0.5)).toEqual([200, 400, 400, 800]);
+  });
+
+  it("handles 90°, 180°, and 270° rotations", () => {
+    expect(computeTileBox(box, 90, 0, 0.5, 0, 1)).toEqual([0, 0, 600, 400]);
+    expect(computeTileBox(box, 180, 0, 0.5, 0, 1)).toEqual([300, 0, 600, 800]);
+    expect(computeTileBox(box, 270, 0, 0.5, 0, 1)).toEqual([0, 400, 600, 800]);
+  });
+});
+
+describe("splitPdfColumns", () => {
+  async function createTestPdf(pageCount: number, w = 900, h = 600): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < pageCount; i++) {
+      const p = doc.addPage([w, h]);
+      p.drawText(`Page ${i + 1}`, { x: 50, y: h - 50, size: 12 });
+    }
+    return doc.save();
+  }
+
+  it("splits a 2-page PDF into 3 columns × 1 row (6 pages) with exact crop boxes", async () => {
+    const src = await createTestPdf(2, 900, 600);
+    const onProgress = vi.fn();
+    const out = await splitPdfColumns(src, { columns: 3, rows: 1 }, onProgress);
+
+    const doc = await PDFDocument.load(out);
+    expect(doc.getPageCount()).toBe(6);
+    expect(onProgress).toHaveBeenNthCalledWith(1, 1, 2);
+    expect(onProgress).toHaveBeenNthCalledWith(2, 2, 2);
+
+    const p0 = doc.getPage(0).getCropBox();
+    const p1 = doc.getPage(1).getCropBox();
+    const p2 = doc.getPage(2).getCropBox();
+    expect(p0).toEqual({ x: 0, y: 0, width: 300, height: 600 });
+    expect(p1).toEqual({ x: 300, y: 0, width: 300, height: 600 });
+    expect(p2).toEqual({ x: 600, y: 0, width: 300, height: 600 });
+  });
+
+  it("splits 2×2 grid with uneven custom cuts, margin trim, and overlap", async () => {
+    const src = await createTestPdf(1, 1000, 1000);
+    const out = await splitPdfColumns(src, {
+      columns: 2,
+      rows: 2,
+      colCuts: [0.1, 0.4, 0.9],
+      rowCuts: [0.1, 0.6, 0.9],
+      overlapPt: 20,
+    });
+    const doc = await PDFDocument.load(out);
+    expect(doc.getPageCount()).toBe(4);
+    // Col 0 (0.1..0.4 + 10pt right overlap = 100..410), Row 0 (0.1..0.6 + 10pt bottom overlap)
+    const first = doc.getPage(0).getCropBox();
+    expect(first.x).toBeCloseTo(100, 3);
+    expect(first.width).toBeCloseTo(310, 3);
+    expect(first.y).toBeCloseTo(390, 3); // 1000 * (1 - 0.6) - 10
+    expect(first.height).toBeCloseTo(510, 3);
+  });
+
+  it("supports skipPages, oddLastColFirst, and RTL + oddLastColFirst", async () => {
+    const src = await createTestPdf(3, 900, 600);
+    const out = await splitPdfColumns(src, {
+      columns: 3,
+      rows: 1,
+      skipPages: "2",
+      rtl: true,
+      oddLastColFirst: true,
+    });
+    const doc = await PDFDocument.load(out);
+    // Page 1 → 3 tiles, Page 2 skipped → 1 tile, Page 3 → 3 tiles = 7 pages
+    expect(doc.getPageCount()).toBe(7);
+
+    // Page 1 (odd): RTL [2,1,0] with oddLastColFirst → [0, 2, 1]
+    expect(doc.getPage(0).getCropBox().x).toBeCloseTo(0, 3);
+    expect(doc.getPage(1).getCropBox().x).toBeCloseTo(600, 3);
+    expect(doc.getPage(2).getCropBox().x).toBeCloseTo(300, 3);
+
+    // Page 2 (skipped): full 900px width
+    expect(doc.getPage(3).getCropBox()).toEqual({ x: 0, y: 0, width: 900, height: 600 });
+
+    // Page 3 (odd): [0, 2, 1]
+    expect(doc.getPage(4).getCropBox().x).toBeCloseTo(0, 3);
+  });
+
+  it("handles rotated pages (90, 180, 270)", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([600, 900]).setRotation(degrees(90));
+    doc.addPage([900, 600]).setRotation(degrees(180));
+    doc.addPage([600, 900]).setRotation(degrees(270));
+    const out = await splitPdfColumns(await doc.save(), { columns: 3, rows: 1 });
+    const res = await PDFDocument.load(out);
+    expect(res.getPageCount()).toBe(9);
+    // Rotated 90° page has visual width 900 → 3 strips along PDF y-axis (0..300, 300..600, 600..900)
+    expect(res.getPage(0).getCropBox()).toEqual({ x: 0, y: 0, width: 600, height: 300 });
+    expect(res.getPage(1).getCropBox()).toEqual({ x: 0, y: 300, width: 600, height: 300 });
+    // Rotated 180° page: visual left→right maps to PDF x=900→0
+    const p180 = res.getPage(3).getCropBox();
+    expect(p180.x).toBeCloseTo(600, 3);
+    expect(p180.y).toBeCloseTo(0, 3);
+    expect(p180.width).toBeCloseTo(300, 3);
+    expect(p180.height).toBeCloseTo(600, 3);
+    // Rotated 270° page: visual left→right maps to PDF y=900→0
+    const p270 = res.getPage(6).getCropBox();
+    expect(p270.x).toBeCloseTo(0, 3);
+    expect(p270.y).toBeCloseTo(600, 3);
+    expect(p270.width).toBeCloseTo(600, 3);
+    expect(p270.height).toBeCloseTo(300, 3);
+  });
+
+  it("filters link annotations (Annots) to the tile containing each annotation's center", async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([900, 600]);
+    const ctx = doc.context;
+    const linkLeft = ctx.register(
+      ctx.obj({
+        Type: "Annot",
+        Subtype: "Link",
+        Rect: [50, 100, 150, 140], // center x=100 → col 0 (0..300)
+      }),
+    );
+    const linkRight = ctx.register(
+      ctx.obj({
+        Type: "Annot",
+        Subtype: "Link",
+        Rect: [700, 100, 800, 140], // center x=750 → col 2 (600..900)
+      }),
+    );
+    page.node.set(PDFName.of("Annots"), ctx.obj([linkLeft, linkRight]));
+
+    const out = await splitPdfColumns(await doc.save(), { columns: 3, rows: 1 });
+    const res = await PDFDocument.load(out);
+    expect(res.getPage(0).node.Annots()?.size()).toBe(1);
+    expect(res.getPage(1).node.Annots()?.size()).toBe(0);
+    expect(res.getPage(2).node.Annots()?.size()).toBe(1);
+  });
+});
+
+describe("detectColumnCuts", () => {
+  const mkBlock = (x0: number, x1: number, nRows = 12): TextItem[] =>
+    Array.from({ length: nRows }, (_, i) => ({
+      x0,
+      x1,
+      y0: 60 + i * 16,
+      y1: 72 + i * 16,
+    }));
+
+  it("detects 3-column gutters and content bounds", () => {
+    const items = [...mkBlock(40, 260), ...mkBlock(300, 520), ...mkBlock(560, 780)];
+    const res = detectColumnCuts(items, 820, 600);
+    expect(res).not.toBeNull();
+    expect(res!.detectedCols).toBe(3);
+    expect(res!.colCuts).toHaveLength(4);
+    expect(res!.colCuts[1] * 820).toBeCloseTo(280, -1);
+    expect(res!.colCuts[2] * 820).toBeCloseTo(540, -1);
+    expect(res!.colCuts[0]).toBeGreaterThan(0);
+    expect(res!.colCuts[3]).toBeLessThan(1);
+  });
+
+  it("detects 4-column gutters even with a single-line header straddling across columns", () => {
+    const header: TextItem[] = [{ x0: 40, x1: 960, y0: 24, y1: 38 }];
+    const items = [
+      ...header,
+      ...mkBlock(40, 240, 20),
+      ...mkBlock(280, 480, 20),
+      ...mkBlock(520, 720, 20),
+      ...mkBlock(760, 960, 20),
+    ];
+    const res = detectColumnCuts(items, 1000, 600, 4);
+    expect(res).not.toBeNull();
+    expect(res!.detectedCols).toBe(4);
+    expect(res!.colCuts).toHaveLength(5);
+  });
+
+  it("returns null for single-column or empty pages", () => {
+    expect(detectColumnCuts([], 600, 800)).toBeNull();
+    expect(detectColumnCuts(mkBlock(60, 540), 600, 800)).toBeNull();
+  });
+});

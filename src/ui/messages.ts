@@ -19,10 +19,12 @@ export type MsgKey =
   | "layoutPreserve"
   | "layoutReflow"
   | "layoutHybrid"
+  | "layoutSplit"
   | "descMagnify"
   | "descHybrid"
   | "descPreserve"
   | "descReflow"
+  | "descSplit"
   | "layoutComplexNote"
   | "noticeNoTextLayer"
   | "advanced"
@@ -33,6 +35,8 @@ export type MsgKey =
   | "colAuto"
   | "col1"
   | "col2"
+  | "col3"
+  | "col4"
   | "fontScale"
   | "trimMargins"
   | "download"
@@ -46,7 +50,24 @@ export type MsgKey =
   | "errNotPdf"
   | "errEngine"
   | "settingsChanged"
-  | "settingsChangedBusy";
+  | "settingsChangedBusy"
+  | "splitColumns"
+  | "splitRows"
+  | "splitOverlap"
+  | "splitSkipPages"
+  | "splitSkipPlaceholder"
+  | "splitSkipInvalid"
+  | "splitRtl"
+  | "splitOddCover"
+  | "splitDragHint"
+  | "splitPrev"
+  | "splitNext"
+  | "splitAutoDetect"
+  | "splitAutoDetectNone"
+  | "splitResetLines"
+  | "splitConvert"
+  | "splitDownload"
+  | "splitPreviewUnavailable";
 
 export type Messages = Record<MsgKey, string>;
 
@@ -70,6 +91,7 @@ export const zh: Messages = {
   layoutPreserve: "保留原版式",
   layoutReflow: "重排文字",
   layoutHybrid: "智能混合",
+  layoutSplit: "分栏裁切",
   // Per-mode descriptions — only the selected mode's line is shown.
   descMagnify:
     "保留原图文与颜色，自动识别栏目、每栏放大成一页，图 / 表 / 公式整块放大、不打散、阅读顺序不变。多栏论文效果最好；整页满宽单栏只贴合宽度、字不明显变大。",
@@ -79,6 +101,8 @@ export const zh: Messages = {
     "一页对一页，整页缩到手机宽，矢量 + 彩色、最忠实——但字偏小。适合在手机上忠实预览原版面。",
   descReflow:
     "把文字重排成单栏大字，字最大、最好读；但会栅格化、丢色、体积偏大，并打散版面，复杂表格 / 双栏可能变乱。仅适合纯文字长文。",
+  descSplit:
+    "纯矢量无损切分（不下载 36MB 引擎，秒级完成）：自定义列数 / 行数，拖动红线精确对齐不等宽栏位与白边，保留可选文字、颜色、超链接与书签。专治 3 栏 / 4 栏排版与三折页手册。",
   layoutComplexNote:
     "提示：本工具是「放大」而非「重排」表格 / 公式——宽表格不会被重排成手机竖版；全程本地、文件不上传。",
   noticeNoTextLayer: "此文档无文字层（可能是扫描件），没有文字可重排，已按「放大阅读」处理。",
@@ -90,6 +114,8 @@ export const zh: Messages = {
   colAuto: "自动检测",
   col1: "强制单栏",
   col2: "强制双栏",
+  col3: "强制三栏",
+  col4: "强制四栏",
   fontScale: "字号缩放",
   trimMargins: "去除白边",
   download: "下载手机版 PDF",
@@ -104,6 +130,23 @@ export const zh: Messages = {
   errEngine: "引擎下载失败，请检查网络后重试。你的文件没有问题。",
   settingsChanged: "设置已更改，请重新转换。",
   settingsChangedBusy: "设置已更改，已取消上次转换。请重新转换。",
+  splitColumns: "列数",
+  splitRows: "行数",
+  splitOverlap: "重叠 (pt)",
+  splitSkipPages: "跳过页码",
+  splitSkipPlaceholder: "如 1, 8-9",
+  splitSkipInvalid: "页码格式有误，请使用如 1, 8-9 的正整数或范围",
+  splitRtl: "从右到左",
+  splitOddCover: "奇数页末栏优先（折页封面）",
+  splitDragHint: "拖动红线对齐栏位；将最外侧红线向内拉可裁掉白边。",
+  splitPrev: "上一页",
+  splitNext: "下一页",
+  splitAutoDetect: "自动识别栏线",
+  splitAutoDetectNone: "当前页未检测到明显多栏缝隙，请手动调整红线。",
+  splitResetLines: "重置等分线",
+  splitConvert: "裁切并生成 PDF",
+  splitDownload: "下载分栏版 PDF",
+  splitPreviewUnavailable: "当前环境无法渲染页面预览，仍可直接按配置裁切。",
 };
 
 export const en: Messages = {
@@ -127,6 +170,7 @@ export const en: Messages = {
   layoutPreserve: "Preserve layout",
   layoutReflow: "Reflow text",
   layoutHybrid: "Smart hybrid",
+  layoutSplit: "Column split",
   // Per-mode descriptions — only the selected mode's line is shown.
   descMagnify:
     "Keeps the original text, colors and figures; auto-detects columns and enlarges each onto its own page — figures, tables and equations stay intact, reading order preserved. Best for multi-column papers; a full-width single-column page only fits to width (text isn't enlarged).",
@@ -136,6 +180,8 @@ export const en: Messages = {
     "One page each, the whole page scaled to phone width — vector + color, most faithful, but text stays small. Best for a faithful on-phone preview.",
   descReflow:
     "Reflows text into one big-text column — biggest and most readable, but rasterizes, drops color and produces larger files; it breaks the layout and can garble complex tables or two-column text. Plain prose only.",
+  descSplit:
+    "Lossless vector split (no 36MB engine download, instant): choose columns/rows and drag cut lines to fit uneven columns or trim margins — keeps selectable text, colors, links and bookmarks. Ideal for 3/4-column PDFs and tri-fold brochures.",
   layoutComplexNote:
     "Note: this tool magnifies rather than re-typesetting — wide tables/equations aren't rebuilt into a mobile layout — and your file is never uploaded.",
   noticeNoTextLayer: "No text layer (likely a scan) — there is nothing to re-flow, so it was processed as ‘Magnify’.",
@@ -147,6 +193,8 @@ export const en: Messages = {
   colAuto: "Auto-detect",
   col1: "Force single column",
   col2: "Force two columns",
+  col3: "Force 3 columns",
+  col4: "Force 4 columns",
   fontScale: "Font scale",
   trimMargins: "Trim white margins",
   download: "Download mobile PDF",
@@ -161,4 +209,21 @@ export const en: Messages = {
   errEngine: "Couldn't load the conversion engine — check your connection and try again. Your file is fine.",
   settingsChanged: "Settings changed — convert again.",
   settingsChangedBusy: "Settings changed — the previous conversion was cancelled. Convert again.",
+  splitColumns: "Columns",
+  splitRows: "Rows",
+  splitOverlap: "Overlap (pt)",
+  splitSkipPages: "Don't split pages",
+  splitSkipPlaceholder: "e.g. 1, 8-9",
+  splitSkipInvalid: "Invalid page range — use positive numbers or ranges like 1, 8-9",
+  splitRtl: "Right to left",
+  splitOddCover: "Odd pages: last column first",
+  splitDragHint: "Drag the red lines to fit the columns. Drag outer lines inward to trim margins.",
+  splitPrev: "Previous",
+  splitNext: "Next",
+  splitAutoDetect: "Auto-detect gutters",
+  splitAutoDetectNone: "No clear column gutters found on this page — adjust the lines manually.",
+  splitResetLines: "Reset lines",
+  splitConvert: "Split into 1-column PDF",
+  splitDownload: "Download split PDF",
+  splitPreviewUnavailable: "Preview unavailable in this environment — you can still split using the settings above.",
 };

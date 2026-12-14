@@ -7,6 +7,7 @@
 
 import type { Band } from "./segment.js";
 import type { EngineSource } from "./protocol.js";
+import type { ColumnSplitOptions } from "./columnSplit.js";
 
 export interface DeviceProfile {
   /** device screen width in pixels (k2pdfopt -w) */
@@ -31,14 +32,17 @@ export interface ConvertOptions {
    * - "reflow": re-flow text into a single large column. Biggest text, but
    *   rasterizes and breaks multi-column / boxed layouts apart. Plain prose only.
    * - "hybrid": per-page split — multi-column bands magnified (vector), full-width bands reflowed (big text). Born-digital only; falls back to magnify with a notice when no text layer.
+   * - "split": lossless vector grid split (N×M columns/rows) via pdf-lib crop boxes, with interactive cut lines and margin trimming. No WASM engine needed.
    */
-  layout?: "magnify" | "preserve" | "reflow" | "hybrid";
+  layout?: "magnify" | "preserve" | "reflow" | "hybrid" | "split";
   /** [reflow only] font scale multiplier (1.0 ≈ 12pt). */
   fontScale?: number;
   /** [reflow only] trim white margins. Default true. (preserve always trims.) */
   trimMargins?: boolean;
-  /** [reflow only] column handling: force 1 or 2, or "auto" to detect. */
-  columns?: 1 | 2 | "auto";
+  /** [reflow only] column handling: force 1..4, or "auto" to detect. */
+  columns?: 1 | 2 | 3 | 4 | "auto";
+  /** [split only] lossless N×M column/row crop split options. */
+  split?: ColumnSplitOptions;
   /** progress callback as pages are processed. */
   onProgress?: (p: { page: number; total: number }) => void;
   /**
@@ -89,7 +93,7 @@ export function optionsToArgs(opts: ConvertOptions = {}): string[] {
     // reflow: intentionally NO -mode flag — k2pdfopt's *default* behavior is
     // full text re-flow (verified: emits flowed word stream). The reflow-only
     // knobs below (columns/fontScale/margins) tune that default.
-    if (opts.columns === 1 || opts.columns === 2) {
+    if (typeof opts.columns === "number" && opts.columns >= 1 && opts.columns <= 4) {
       args.push("-col", String(opts.columns));
     }
     if (typeof opts.fontScale === "number" && opts.fontScale > 0) {

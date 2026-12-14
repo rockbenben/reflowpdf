@@ -68,6 +68,13 @@ describe("optionsToArgs", () => {
     expect(a[a.indexOf("-col") + 1]).toBe("2");
   });
 
+  it("reflow: forces 3 or 4 columns with -col 3 / -col 4", () => {
+    const a3 = optionsToArgs({ layout: "reflow", columns: 3 });
+    expect(a3[a3.indexOf("-col") + 1]).toBe("3");
+    const a4 = optionsToArgs({ layout: "reflow", columns: 4 });
+    expect(a4[a4.indexOf("-col") + 1]).toBe("4");
+  });
+
   it("reflow: omits -col for auto column detection", () => {
     expect(optionsToArgs({ layout: "reflow", columns: "auto" })).not.toContain("-col");
   });
