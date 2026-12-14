@@ -437,7 +437,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                         {t(LAYOUT_DESC[layout])}
                       </Typography.Paragraph>
                       <Typography.Paragraph className="rp-note" type="secondary">
-                        {t("layoutComplexNote")}
+                        {t("autoEngineNote")}
                       </Typography.Paragraph>
                     </div>
                   </div>

@@ -87,7 +87,8 @@ export type MsgKey =
   | "splitPreset4"
   | "splitPreset2x2"
   | "splitEmptyHint"
-  | "splitSkippedBanner";
+  | "splitSkippedBanner"
+  | "autoEngineNote";
 
 export type Messages = Record<MsgKey, string>;
 
@@ -96,7 +97,7 @@ export const zh: Messages = {
   subtitle: "把电脑版式的 PDF 放大 / 重排成适合手机竖屏阅读的版式",
   privacy: "文件不上传，全部在你的浏览器本地处理。",
   dragHint: "点击或拖拽 PDF 到此处",
-  dragHintSub: "论文、报告等文字类 PDF 都适用；引擎只需下载一次，之后留在本机",
+  dragHintSub: "支持多栏论文、报告、三折页与扫描件，全部在浏览器本地处理",
   convert: "转换为手机版",
   convertTablet: "转换为平板版",
   panelTag: "转换",
@@ -187,6 +188,7 @@ export const zh: Messages = {
   splitPreset2x2: "2×2",
   splitEmptyHint: "选择 PDF 后，可直接在真实页面上拖动红线对齐栏位与白边",
   splitSkippedBanner: "本页已跳过裁切，保持原样输出",
+  autoEngineNote: "仅首次点击「自动适配」转换时下载本地引擎并缓存，之后直接读本机缓存；「分栏裁切」完全免下载引擎。",
 };
 
 export const en: Messages = {
@@ -195,7 +197,7 @@ export const en: Messages = {
   privacy: "Files never leave your device — everything runs locally in your browser.",
   dragHint: "Click or drag a PDF here",
   dragHintSub:
-    "Works for papers, reports and other text PDFs; the engine downloads once and then stays on this device",
+    "Works with multi-column papers, reports, brochures and scans — processed locally",
   convert: "Convert for mobile",
   convertTablet: "Convert for tablet",
   panelTag: "CONVERT",
@@ -286,4 +288,5 @@ export const en: Messages = {
   splitPreset2x2: "2×2",
   splitEmptyHint: "Choose a PDF to drag cut lines directly on your actual pages",
   splitSkippedBanner: "Skipped — kept as original",
+  autoEngineNote: "The local engine downloads only on your first Auto reflow run and stays cached; Column split needs no engine download.",
 };
