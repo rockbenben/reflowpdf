@@ -4,12 +4,12 @@
 
 **English** · [简体中文](./README.md)
 
-[![Live Demo](https://img.shields.io/badge/demo-live-2563eb)](https://rockbenben.github.io/reflowpdf/)
+[![Live Demo](https://img.shields.io/badge/demo-live-2563eb)](https://pdf.newzone.top/)
 [![Deploy](https://github.com/rockbenben/reflowpdf/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/rockbenben/reflowpdf/actions/workflows/deploy-pages.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](./LICENSE)
 [![365 Open Source Plan #017](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23017-1f6feb)](https://github.com/rockbenben/365opensource)
 
-**[▶ Try it live](https://rockbenben.github.io/reflowpdf/)** — nothing to install, nothing uploaded
+**[▶ Try it live](https://pdf.newzone.top/)** — nothing to install, nothing uploaded
 
 ![ReflowPDF screenshot](docs/screenshot-en.png)
 
@@ -47,7 +47,7 @@ ReflowPDF fixes "the PDF text is too small on my phone, I keep pinch-zooming" �
 
 ## Use it online
 
-Open the [demo](https://rockbenben.github.io/reflowpdf/) → drop a PDF → pick a mode →
+Open the [demo](https://pdf.newzone.top/) → drop a PDF → pick a mode →
 Convert → Download. The first conversion downloads the ~36MB engine (CJK fonts included)
 with live byte progress and a cancel control; the engine then stays on your device
 (the browser's IndexedDB, revalidated by ETag), so later visits don't download it again.

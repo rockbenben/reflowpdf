@@ -22,11 +22,17 @@
     {
       "source": "/k2pdfopt.wasm",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=86400, must-revalidate" }
+        { "key": "Cache-Control", "value": "public, max-age=2592000, must-revalidate" }
       ]
     },
     {
       "source": "/k2pdfopt.mjs",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/*.png",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400, must-revalidate" }
       ]

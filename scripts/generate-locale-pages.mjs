@@ -16,11 +16,11 @@ const DIST_DIR = path.join(ROOT, "sandbox-dist");
 const LOCALES_DIR = path.join(ROOT, "src", "locales");
 const MANIFEST_PATH = path.join(ROOT, "src", "ui", "locale-manifest.json");
 
-const SITE_URL = (process.env.SITE_URL || "https://rockbenben.github.io/reflowpdf").replace(/\/+$/, "");
+const SITE_URL = (process.env.SITE_URL || "https://pdf.newzone.top").replace(/\/+$/, "");
 const REPO_URL = process.env.GITHUB_REPOSITORY
   ? `https://github.com/${process.env.GITHUB_REPOSITORY}`
   : "https://github.com/rockbenben/reflowpdf";
-const OG_IMAGE = "https://raw.githubusercontent.com/rockbenben/reflowpdf/main/docs/og-image.png";
+const OG_IMAGE = `${SITE_URL}/og-image.png`;
 
 function escapeHtml(str) {
   return String(str)
@@ -257,10 +257,11 @@ async function main() {
     "utf8",
   );
   await copyFile(path.join(ROOT, "edgeone.json"), path.join(DIST_DIR, "edgeone.json"));
+  await copyFile(path.join(ROOT, "docs", "og-image.png"), path.join(DIST_DIR, "og-image.png"));
   await writeFile(path.join(DIST_DIR, ".nojekyll"), "", "utf8");
 
   console.log(
-    `Generated ${manifest.length} localized HTML pages, sitemap.xml, robots.txt, edgeone.json, and .nojekyll in sandbox-dist/`,
+    `Generated ${manifest.length} localized HTML pages, sitemap.xml, robots.txt, edgeone.json, og-image.png, and .nojekyll in sandbox-dist/`,
   );
 }
 

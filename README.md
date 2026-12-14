@@ -4,12 +4,12 @@
 
 [English](./README.en.md) · **简体中文**
 
-[![Live Demo](https://img.shields.io/badge/demo-live-2563eb)](https://rockbenben.github.io/reflowpdf/)
+[![Live Demo](https://img.shields.io/badge/demo-live-2563eb)](https://pdf.newzone.top/zh/)
 [![Deploy](https://github.com/rockbenben/reflowpdf/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/rockbenben/reflowpdf/actions/workflows/deploy-pages.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](./LICENSE)
 [![365 开源计划 #017](https://img.shields.io/badge/365%20%E5%BC%80%E6%BA%90%E8%AE%A1%E5%88%92-%23017-1f6feb)](https://github.com/rockbenben/365opensource)
 
-**[▶ 在线试用](https://rockbenben.github.io/reflowpdf/)** —— 打开即用，文件不上传
+**[▶ 在线试用](https://pdf.newzone.top/zh/)** —— 打开即用，文件不上传
 
 ![ReflowPDF 截图](docs/screenshot.png)
 
@@ -46,7 +46,7 @@ ReflowPDF 解决的是「PDF 在手机上字太小、要不停缩放」的问题
 
 ## 在线使用
 
-打开 [Demo](https://rockbenben.github.io/reflowpdf/) → 拖入 PDF → 选模式 → 转换 → 下载。
+打开 [Demo](https://pdf.newzone.top/zh/) → 拖入 PDF → 选模式 → 转换 → 下载。
 首次转换要下载约 36MB 的引擎(含 CJK 字体，中文可显示)，下载过程显示实时字节进度、可中途取消；
 引擎随后留在本机(浏览器 IndexedDB，按 ETag 校验更新)，再次打开不必重下。
 

@@ -8,7 +8,7 @@ import react from "@vitejs/plugin-react";
 const repoUrl = process.env.GITHUB_REPOSITORY
   ? `https://github.com/${process.env.GITHUB_REPOSITORY}`
   : "https://github.com/rockbenben/reflowpdf";
-const siteUrl = (process.env.SITE_URL || "https://rockbenben.github.io/reflowpdf").replace(/\/+$/, "");
+const siteUrl = (process.env.SITE_URL || "https://pdf.newzone.top").replace(/\/+$/, "");
 const engineBaseUrl = process.env.VITE_ENGINE_BASE_URL || "";
 
 export default defineConfig({
