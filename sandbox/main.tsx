@@ -1,6 +1,6 @@
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { StrictMode, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { Button, ConfigProvider, Dropdown, type MenuProps } from "antd";
+import { Button, ConfigProvider } from "antd";
 import type { Locale as AntdLocale } from "antd/es/locale";
 import { DownOutlined, GithubOutlined, GlobalOutlined } from "@ant-design/icons";
 import { PdfToMobile } from "../src/ui/PdfToMobile.js";
@@ -82,6 +82,8 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
   const [lang, setLang] = useState<LocaleCode>(initialLocale);
   const [bundle, setBundle] = useState<LocaleBundle>(initialBundle);
   const [antdLocale, setAntdLocale] = useState<AntdLocale>(initialAntdLocale);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langWrapRef = useRef<HTMLDivElement | null>(null);
   const reqIdRef = useRef(0);
 
   const meta = getLocaleMeta(lang);
@@ -133,35 +135,23 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
     }
   }, [meta, shell.pageTitle, shell.metaDescription]);
 
-  const menuItems: MenuProps["items"] = useMemo(
-    () =>
-      LOCALES.map((item) => {
-        const href = buildLocalePath(basePath, item.code);
-        return {
-          key: item.code,
-          label: (
-            <a
-              className="rp-lang-item-link"
-              href={href}
-              hrefLang={item.hreflang}
-              lang={item.htmlLang}
-              dir={item.dir}
-              onClick={(e: MouseEvent<HTMLAnchorElement>) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                e.preventDefault();
-                if (item.code !== lang) {
-                  void applyLocale(item.code, true);
-                }
-              }}
-            >
-              <span>{item.nativeName}</span>
-              <span className="rp-lang-code">{item.hreflang}</span>
-            </a>
-          ),
-        };
-      }),
-    [lang, applyLocale],
-  );
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (langWrapRef.current && !langWrapRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLangMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [langMenuOpen]);
 
   return (
     <ConfigProvider theme={opticalTheme} locale={antdLocale} direction={meta.dir}>
@@ -176,26 +166,52 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
               <i aria-hidden="true" />
               {shell.trust}
             </span>
-            <Dropdown
-              trigger={["click"]}
-              placement={meta.dir === "rtl" ? "bottomLeft" : "bottomRight"}
-              menu={{
-                className: "rp-lang-menu",
-                selectable: true,
-                selectedKeys: [lang],
-                items: menuItems,
-              }}
-            >
+            <div className="rp-lang-wrap" ref={langWrapRef}>
               <Button
                 size="small"
                 className="rp-lang-btn"
                 icon={<GlobalOutlined />}
                 aria-label={shell.langSwitcherAria}
+                aria-haspopup="menu"
+                aria-expanded={langMenuOpen}
+                onClick={() => setLangMenuOpen((v) => !v)}
               >
                 <span>{meta.nativeName}</span>
                 <DownOutlined className="rp-lang-caret" />
               </Button>
-            </Dropdown>
+              {langMenuOpen && (
+                <ul className="rp-lang-menu" role="menu" aria-label={shell.langSwitcherAria}>
+                  {LOCALES.map((item) => {
+                    const href = buildLocalePath(basePath, item.code);
+                    const isCurrent = item.code === lang;
+                    return (
+                      <li key={item.code} role="none">
+                        <a
+                          role="menuitem"
+                          className={`rp-lang-item-link${isCurrent ? " is-active" : ""}`}
+                          href={href}
+                          hrefLang={item.hreflang}
+                          lang={item.htmlLang}
+                          dir={item.dir}
+                          aria-current={isCurrent ? "page" : undefined}
+                          onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                            e.preventDefault();
+                            setLangMenuOpen(false);
+                            if (!isCurrent) {
+                              void applyLocale(item.code, true);
+                            }
+                          }}
+                        >
+                          <span>{item.nativeName}</span>
+                          <span className="rp-lang-code">{item.hreflang}</span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
             <a
               className="rp-gh-link"
               href={__REPO_URL__}

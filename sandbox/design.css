@@ -127,10 +127,25 @@ body {
   opacity: 0.7;
 }
 
+.rp-lang-wrap {
+  position: relative;
+}
+
 .rp-lang-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 1050;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  min-width: 210px;
   max-height: 360px;
   overflow-y: auto;
-  min-width: 200px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-workbench);
 }
 
 .rp-lang-item-link {
@@ -138,8 +153,28 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  color: inherit;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--graphite);
+  font-size: 13.5px;
   text-decoration: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.rp-lang-item-link:hover {
+  background: var(--bg);
+}
+
+.rp-lang-item-link:focus-visible {
+  background: var(--bg);
+  outline: 2px solid var(--lens);
+  outline-offset: -2px;
+}
+
+.rp-lang-item-link.is-active {
+  background: var(--lens-soft);
+  color: var(--lens);
+  font-weight: 600;
 }
 
 .rp-lang-code {
