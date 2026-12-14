@@ -409,4 +409,73 @@ describe("PdfToMobile", () => {
     fireEvent.click(convertBtn);
     expect(convert).not.toHaveBeenCalled();
   });
+
+  it("shows a compact active file bar after picking a file and resets to the dropzone on remove", async () => {
+    const user = userEvent.setup();
+    render(<PdfToMobile convert={vi.fn()} />);
+
+    expect(screen.getByText(zh.dragHint)).toBeTruthy();
+    expect(screen.queryByTestId("active-file-bar")).toBeNull();
+
+    pickFile();
+
+    const bar = await screen.findByTestId("active-file-bar");
+    expect(bar.textContent).toContain("doc.pdf");
+    expect(screen.queryByText(zh.dragHint)).toBeNull();
+
+    await user.click(screen.getByText(zh.removeFile));
+    expect(await screen.findByText(zh.dragHint)).toBeTruthy();
+    expect(screen.queryByTestId("active-file-bar")).toBeNull();
+  });
+
+  it("applies column-split quick presets (2 cols, 4 cols, 2x2) and forwards them to convert", async () => {
+    const convert = vi.fn().mockResolvedValue(PDF);
+    const user = userEvent.setup();
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+
+    await user.click(screen.getByText(zh.layoutSplit));
+
+    await user.click(screen.getByText(zh.splitPreset2));
+    expect((screen.getByLabelText(zh.splitColumns) as HTMLInputElement).value).toBe("2");
+    expect((screen.getByLabelText(zh.splitRows) as HTMLInputElement).value).toBe("1");
+
+    await user.click(screen.getByText(zh.splitPreset4));
+    expect((screen.getByLabelText(zh.splitColumns) as HTMLInputElement).value).toBe("4");
+    expect((screen.getByLabelText(zh.splitRows) as HTMLInputElement).value).toBe("1");
+
+    await user.click(screen.getByText(zh.splitPreset2x2));
+    expect((screen.getByLabelText(zh.splitColumns) as HTMLInputElement).value).toBe("2");
+    expect((screen.getByLabelText(zh.splitRows) as HTMLInputElement).value).toBe("2");
+
+    const convertBtn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
+    await waitFor(() => expect(convertBtn.disabled).toBe(false));
+    fireEvent.click(convertBtn);
+
+    await waitFor(() => expect(convert).toHaveBeenCalledTimes(1));
+    expect(convert).toHaveBeenCalledWith(
+      expect.any(Uint8Array),
+      expect.objectContaining({
+        layout: "split",
+        split: expect.objectContaining({ columns: 2, rows: 2 }),
+      }),
+    );
+  });
+
+  it("shows an open-in-tab link alongside the download button when done", async () => {
+    const convert = vi.fn().mockResolvedValue(PDF);
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+
+    const btn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
+    await waitFor(() => expect(btn.disabled).toBe(false));
+    fireEvent.click(btn);
+
+    await screen.findByText(zh.resultTitle);
+    expect(screen.getByTestId("download-btn")).toBeTruthy();
+    const openLink = screen.getByText(zh.openPreview).closest("a") as HTMLAnchorElement;
+    expect(openLink).toBeTruthy();
+    expect(openLink.getAttribute("href")).toMatch(/^blob:mock/);
+    expect(openLink.getAttribute("target")).toBe("_blank");
+  });
 });

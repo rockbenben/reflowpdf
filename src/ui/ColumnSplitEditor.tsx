@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Collapse, Input, InputNumber, Space, Switch, Typography } from "antd";
 import {
+  AimOutlined,
+  LeftOutlined,
+  ReloadOutlined,
+  RightOutlined,
+} from "@ant-design/icons";
+import {
   buildColumnOrder,
   detectColumnCuts,
   evenCuts,
@@ -31,6 +37,17 @@ export interface ColumnSplitEditorProps {
 }
 
 const MIN_LINE_GAP = 0.02;
+
+const SPLIT_PRESETS: Array<{
+  key: keyof Messages;
+  columns: number;
+  rows: number;
+}> = [
+  { key: "splitPreset2", columns: 2, rows: 1 },
+  { key: "splitPreset3", columns: 3, rows: 1 },
+  { key: "splitPreset4", columns: 4, rows: 1 },
+  { key: "splitPreset2x2", columns: 2, rows: 2 },
+];
 
 interface PdfViewportLike {
   width: number;
@@ -231,9 +248,9 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
     }
   }, [pageNo, onChange, messages.splitAutoDetectNone]);
 
-  // Compute tile reading-order badges for the currently previewed page.
+  // Compute tile reading-order badges for both the active preview page and the live schematic.
   const tileBadges = useMemo(() => {
-    if (!previewReady || skippedSet.has(pageNo)) return [];
+    if (previewReady && skippedSet.has(pageNo)) return [];
     const nCols = Math.max(1, value.colCuts.length - 1);
     const nRows = Math.max(1, value.rowCuts.length - 1);
     const colOrder = buildColumnOrder(nCols, {
@@ -255,45 +272,80 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
     return out;
   }, [previewReady, skippedSet, pageNo, value.colCuts, value.rowCuts, value.rtl, value.oddLastColFirst]);
 
+  const leftTrim = value.colCuts[0] ?? 0;
+  const rightTrim = 1 - (value.colCuts[value.colCuts.length - 1] ?? 1);
+  const topTrim = value.rowCuts[0] ?? 0;
+  const bottomTrim = 1 - (value.rowCuts[value.rowCuts.length - 1] ?? 1);
+  const pageIsSkipped = previewReady && skippedSet.has(pageNo);
+
   return (
     <div className="rp-split-editor" data-testid="split-editor">
-      <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-        <div className="rp-split-controls">
-          <label className="rp-split-field">
-            <Typography.Text>{messages.splitColumns}</Typography.Text>
-            <InputNumber
-              aria-label={messages.splitColumns}
-              min={1}
-              max={12}
-              value={value.columns}
-              onChange={(v) => {
-                const n = Math.min(12, Math.max(1, Math.round(Number(v) || 1)));
-                onChange({ ...value, columns: n, colCuts: evenCuts(n) });
-              }}
-            />
-          </label>
-          <label className="rp-split-field">
-            <Typography.Text>{messages.splitRows}</Typography.Text>
-            <InputNumber
-              aria-label={messages.splitRows}
-              min={1}
-              max={12}
-              value={value.rows}
-              onChange={(v) => {
-                const n = Math.min(12, Math.max(1, Math.round(Number(v) || 1)));
-                onChange({ ...value, rows: n, rowCuts: evenCuts(n) });
-              }}
-            />
-          </label>
+      <div className="rp-split-stack">
+        <div className="rp-split-bar">
+          <div className="rp-split-presets">
+            <Typography.Text className="rp-split-label">{messages.splitPresets}</Typography.Text>
+            <div className="rp-split-preset-btns">
+              {SPLIT_PRESETS.map((p) => {
+                const active = value.columns === p.columns && value.rows === p.rows;
+                return (
+                  <Button
+                    key={p.key}
+                    size="small"
+                    type={active ? "primary" : "default"}
+                    onClick={() =>
+                      onChange({
+                        ...value,
+                        columns: p.columns,
+                        rows: p.rows,
+                        colCuts: evenCuts(p.columns),
+                        rowCuts: evenCuts(p.rows),
+                      })
+                    }
+                  >
+                    {messages[p.key]}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rp-split-controls">
+            <label className="rp-split-field">
+              <Typography.Text>{messages.splitColumns}</Typography.Text>
+              <InputNumber
+                aria-label={messages.splitColumns}
+                min={1}
+                max={12}
+                value={value.columns}
+                onChange={(v) => {
+                  const n = Math.min(12, Math.max(1, Math.round(Number(v) || 1)));
+                  onChange({ ...value, columns: n, colCuts: evenCuts(n) });
+                }}
+              />
+            </label>
+            <label className="rp-split-field">
+              <Typography.Text>{messages.splitRows}</Typography.Text>
+              <InputNumber
+                aria-label={messages.splitRows}
+                min={1}
+                max={12}
+                value={value.rows}
+                onChange={(v) => {
+                  const n = Math.min(12, Math.max(1, Math.round(Number(v) || 1)));
+                  onChange({ ...value, rows: n, rowCuts: evenCuts(n) });
+                }}
+              />
+            </label>
+          </div>
         </div>
 
-        {previewReady && numPages > 0 && (
-          <>
-            <Typography.Text type="secondary">{messages.splitDragHint}</Typography.Text>
+        {previewReady && numPages > 0 ? (
+          <div className="rp-split-stage-wrap">
             <div className="rp-split-toolbar">
               <Space size="small" wrap>
                 <Button
                   size="small"
+                  icon={<LeftOutlined />}
                   disabled={pageNo <= 1}
                   onClick={() => setPageNo((p) => Math.max(1, p - 1))}
                 >
@@ -304,6 +356,8 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
                 </Typography.Text>
                 <Button
                   size="small"
+                  icon={<RightOutlined />}
+                  iconPlacement="end"
                   disabled={pageNo >= numPages}
                   onClick={() => setPageNo((p) => Math.min(numPages, p + 1))}
                 >
@@ -311,11 +365,12 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
                 </Button>
               </Space>
               <Space size="small" wrap>
-                <Button size="small" onClick={handleAutoDetect}>
+                <Button size="small" icon={<AimOutlined />} onClick={handleAutoDetect}>
                   {messages.splitAutoDetect}
                 </Button>
                 <Button
                   size="small"
+                  icon={<ReloadOutlined />}
                   onClick={() =>
                     onChange({
                       ...value,
@@ -329,111 +384,188 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
               </Space>
             </div>
 
+            <Typography.Text type="secondary" className="rp-split-drag-hint">
+              {messages.splitDragHint}
+            </Typography.Text>
+
             {detectNotice && <Alert type="info" showIcon title={detectNotice} />}
 
-            <div className="rp-split-stage" data-testid="split-stage">
-              <canvas ref={canvasRef} />
+            <div className="rp-split-stage-frame">
+              <div className="rp-split-stage" data-testid="split-stage">
+                <canvas ref={canvasRef} />
+
+                {/* Trimmed outer margin masks give immediate visual feedback when dragging edge lines inward. */}
+                {leftTrim > 0.001 && (
+                  <div className="rp-crop-mask rp-crop-left" style={{ width: `${leftTrim * 100}%` }} />
+                )}
+                {rightTrim > 0.001 && (
+                  <div className="rp-crop-mask rp-crop-right" style={{ width: `${rightTrim * 100}%` }} />
+                )}
+                {topTrim > 0.001 && (
+                  <div
+                    className="rp-crop-mask rp-crop-top"
+                    style={{
+                      left: `${leftTrim * 100}%`,
+                      right: `${rightTrim * 100}%`,
+                      height: `${topTrim * 100}%`,
+                    }}
+                  />
+                )}
+                {bottomTrim > 0.001 && (
+                  <div
+                    className="rp-crop-mask rp-crop-bottom"
+                    style={{
+                      left: `${leftTrim * 100}%`,
+                      right: `${rightTrim * 100}%`,
+                      height: `${bottomTrim * 100}%`,
+                    }}
+                  />
+                )}
+
+                {pageIsSkipped && (
+                  <div className="rp-split-skipped-overlay">
+                    <span>{messages.splitSkippedBanner}</span>
+                  </div>
+                )}
+
+                {tileBadges.map((b) => (
+                  <span
+                    key={`badge-${b.order}`}
+                    className="rp-tile-badge"
+                    style={{ left: `${b.leftPct}%`, top: `${b.topPct}%` }}
+                  >
+                    {b.order}
+                  </span>
+                ))}
+                {value.colCuts.map((c, idx) => (
+                  <div
+                    key={`v-${idx}`}
+                    role="slider"
+                    tabIndex={0}
+                    aria-label={`Column cut ${idx + 1}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(c * 100)}
+                    className="rp-cut rp-cut-v"
+                    style={{ left: `${c * 100}%` }}
+                    onPointerDown={(e) => {
+                      const el = e.currentTarget;
+                      el.setPointerCapture?.(e.pointerId);
+                      const onMove = (ev: PointerEvent) => {
+                        const rect = canvasRef.current?.getBoundingClientRect();
+                        if (!rect || rect.width <= 0) return;
+                        updateCut("col", idx, (ev.clientX - rect.left) / rect.width);
+                      };
+                      const onUp = () => {
+                        el.removeEventListener("pointermove", onMove);
+                        el.removeEventListener("pointerup", onUp);
+                        el.removeEventListener("pointercancel", onUp);
+                      };
+                      el.addEventListener("pointermove", onMove);
+                      el.addEventListener("pointerup", onUp);
+                      el.addEventListener("pointercancel", onUp);
+                    }}
+                    onKeyDown={(e) => {
+                      const step = e.shiftKey ? 0.05 : 0.01;
+                      if (e.key === "ArrowLeft") {
+                        e.preventDefault();
+                        updateCut("col", idx, c - step);
+                      } else if (e.key === "ArrowRight") {
+                        e.preventDefault();
+                        updateCut("col", idx, c + step);
+                      }
+                    }}
+                  >
+                    <span className="rp-cut-grip" aria-hidden="true" />
+                  </div>
+                ))}
+                {value.rowCuts.map((c, idx) => (
+                  <div
+                    key={`h-${idx}`}
+                    role="slider"
+                    tabIndex={0}
+                    aria-label={`Row cut ${idx + 1}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(c * 100)}
+                    className="rp-cut rp-cut-h"
+                    style={{ top: `${c * 100}%` }}
+                    onPointerDown={(e) => {
+                      const el = e.currentTarget;
+                      el.setPointerCapture?.(e.pointerId);
+                      const onMove = (ev: PointerEvent) => {
+                        const rect = canvasRef.current?.getBoundingClientRect();
+                        if (!rect || rect.height <= 0) return;
+                        updateCut("row", idx, (ev.clientY - rect.top) / rect.height);
+                      };
+                      const onUp = () => {
+                        el.removeEventListener("pointermove", onMove);
+                        el.removeEventListener("pointerup", onUp);
+                        el.removeEventListener("pointercancel", onUp);
+                      };
+                      el.addEventListener("pointermove", onMove);
+                      el.addEventListener("pointerup", onUp);
+                      el.addEventListener("pointercancel", onUp);
+                    }}
+                    onKeyDown={(e) => {
+                      const step = e.shiftKey ? 0.05 : 0.01;
+                      if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        updateCut("row", idx, c - step);
+                      } else if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        updateCut("row", idx, c + step);
+                      }
+                    }}
+                  >
+                    <span className="rp-cut-grip" aria-hidden="true" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="rp-split-schematic-wrap">
+            <div className="rp-split-schematic-sheet" aria-hidden="true">
+              {value.colCuts.slice(1, -1).map((c, idx) => (
+                <span
+                  key={`sc-v-${idx}`}
+                  className="rp-schematic-line-v"
+                  style={{ left: `${c * 100}%` }}
+                />
+              ))}
+              {value.rowCuts.slice(1, -1).map((c, idx) => (
+                <span
+                  key={`sc-h-${idx}`}
+                  className="rp-schematic-line-h"
+                  style={{ top: `${c * 100}%` }}
+                />
+              ))}
               {tileBadges.map((b) => (
                 <span
-                  key={`badge-${b.order}`}
-                  className="rp-tile-badge"
+                  key={`sc-b-${b.order}`}
+                  className="rp-tile-badge rp-tile-badge-sm"
                   style={{ left: `${b.leftPct}%`, top: `${b.topPct}%` }}
                 >
                   {b.order}
                 </span>
               ))}
-              {value.colCuts.map((c, idx) => (
-                <div
-                  key={`v-${idx}`}
-                  role="slider"
-                  tabIndex={0}
-                  aria-label={`Column cut ${idx + 1}`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(c * 100)}
-                  className="rp-cut rp-cut-v"
-                  style={{ left: `${c * 100}%` }}
-                  onPointerDown={(e) => {
-                    const el = e.currentTarget;
-                    el.setPointerCapture?.(e.pointerId);
-                    const onMove = (ev: PointerEvent) => {
-                      const rect = canvasRef.current?.getBoundingClientRect();
-                      if (!rect || rect.width <= 0) return;
-                      updateCut("col", idx, (ev.clientX - rect.left) / rect.width);
-                    };
-                    const onUp = () => {
-                      el.removeEventListener("pointermove", onMove);
-                      el.removeEventListener("pointerup", onUp);
-                      el.removeEventListener("pointercancel", onUp);
-                    };
-                    el.addEventListener("pointermove", onMove);
-                    el.addEventListener("pointerup", onUp);
-                    el.addEventListener("pointercancel", onUp);
-                  }}
-                  onKeyDown={(e) => {
-                    const step = e.shiftKey ? 0.05 : 0.01;
-                    if (e.key === "ArrowLeft") {
-                      e.preventDefault();
-                      updateCut("col", idx, c - step);
-                    } else if (e.key === "ArrowRight") {
-                      e.preventDefault();
-                      updateCut("col", idx, c + step);
-                    }
-                  }}
-                />
-              ))}
-              {value.rowCuts.map((c, idx) => (
-                <div
-                  key={`h-${idx}`}
-                  role="slider"
-                  tabIndex={0}
-                  aria-label={`Row cut ${idx + 1}`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(c * 100)}
-                  className="rp-cut rp-cut-h"
-                  style={{ top: `${c * 100}%` }}
-                  onPointerDown={(e) => {
-                    const el = e.currentTarget;
-                    el.setPointerCapture?.(e.pointerId);
-                    const onMove = (ev: PointerEvent) => {
-                      const rect = canvasRef.current?.getBoundingClientRect();
-                      if (!rect || rect.height <= 0) return;
-                      updateCut("row", idx, (ev.clientY - rect.top) / rect.height);
-                    };
-                    const onUp = () => {
-                      el.removeEventListener("pointermove", onMove);
-                      el.removeEventListener("pointerup", onUp);
-                      el.removeEventListener("pointercancel", onUp);
-                    };
-                    el.addEventListener("pointermove", onMove);
-                    el.addEventListener("pointerup", onUp);
-                    el.addEventListener("pointercancel", onUp);
-                  }}
-                  onKeyDown={(e) => {
-                    const step = e.shiftKey ? 0.05 : 0.01;
-                    if (e.key === "ArrowUp") {
-                      e.preventDefault();
-                      updateCut("row", idx, c - step);
-                    } else if (e.key === "ArrowDown") {
-                      e.preventDefault();
-                      updateCut("row", idx, c + step);
-                    }
-                  }}
-                />
-              ))}
             </div>
-          </>
+            <Typography.Text type="secondary" className="rp-split-empty-hint">
+              {file ? messages.splitPreviewUnavailable : messages.splitEmptyHint}
+            </Typography.Text>
+          </div>
         )}
 
         <Collapse
           ghost
+          className="rp-advanced-collapse"
           items={[
             {
               key: "split-adv",
               label: messages.splitAdvanced,
               children: (
-                <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+                <div className="rp-split-adv-body">
                   <div className="rp-split-controls">
                     <label className="rp-split-field">
                       <Typography.Text>{messages.splitOverlap}</Typography.Text>
@@ -477,7 +609,7 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
                       <Typography.Text>{messages.splitOddCover}</Typography.Text>
                     </Space>
                   </div>
-                </Space>
+                </div>
               ),
             },
           ]}
@@ -488,7 +620,7 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
             {messages.splitSkipInvalid}
           </Typography.Text>
         )}
-      </Space>
+      </div>
     </div>
   );
 }

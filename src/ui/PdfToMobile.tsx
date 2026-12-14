@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import {
   Alert,
   Button,
@@ -11,11 +11,18 @@ import {
   Space,
   Switch,
   Tabs,
-  theme,
   Typography,
   Upload,
 } from "antd";
-import { InboxOutlined, MobileOutlined, DownloadOutlined } from "@ant-design/icons";
+import {
+  CheckCircleFilled,
+  DeleteOutlined,
+  DownloadOutlined,
+  ExportOutlined,
+  FilePdfOutlined,
+  MobileOutlined,
+  SwapOutlined,
+} from "@ant-design/icons";
 import { saveAs } from "file-saver";
 import { convertPdf, type ConvertPdfConfig } from "../engine/convertPdf.js";
 import { parsePageRanges } from "../engine/columnSplit.js";
@@ -26,6 +33,7 @@ import {
   DEFAULT_SPLIT_CONFIG,
   type ColumnSplitConfig,
 } from "./ColumnSplitEditor.js";
+import { ModeDiagram, type ModeDiagramKind } from "./ModeDiagram.js";
 import { zh, type Messages } from "./messages.js";
 
 type ConvertFn = (input: Uint8Array, opts: ConvertOptions) => Promise<Uint8Array>;
@@ -42,17 +50,37 @@ export interface PdfToMobileProps {
 }
 
 type Phase = "idle" | "busy" | "done" | "error";
+type AutoLayout = "magnify" | "hybrid" | "preserve" | "reflow";
 
 /** Which description line to show for the currently-selected auto layout mode. */
-const LAYOUT_DESC: Record<"magnify" | "hybrid" | "preserve" | "reflow", keyof Messages> = {
+const LAYOUT_DESC: Record<AutoLayout, keyof Messages> = {
   magnify: "descMagnify",
   hybrid: "descHybrid",
   preserve: "descPreserve",
   reflow: "descReflow",
 };
 
+const LAYOUT_OPTIONS: Array<{
+  value: AutoLayout;
+  titleKey: keyof Messages;
+  tagKey: keyof Messages;
+  diagram: Exclude<ModeDiagramKind, "dropzone">;
+  recommended?: boolean;
+}> = [
+  { value: "magnify", titleKey: "layoutMagnify", tagKey: "modeTagMagnify", diagram: "magnify", recommended: true },
+  { value: "hybrid", titleKey: "layoutHybrid", tagKey: "modeTagHybrid", diagram: "hybrid" },
+  { value: "preserve", titleKey: "layoutPreserve", tagKey: "modeTagPreserve", diagram: "preserve" },
+  { value: "reflow", titleKey: "layoutReflow", tagKey: "modeTagReflow", diagram: "reflow" },
+];
+
 /** Bytes → "12.3 MB", for the engine download counter. */
 const fmtMB = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
+
+/** Bytes → "273 KB" or "2.4 MB", for file & output size badges. */
+const fmtFileSize = (n: number) =>
+  n >= 1024 * 1024
+    ? `${(n / 1024 / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 /**
  * Does the file carry a PDF header? The spec allows "%PDF-" anywhere in the
@@ -69,11 +97,9 @@ function hasPdfHeader(head: Uint8Array): boolean {
 
 export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader = true }: PdfToMobileProps) {
   const t = useCallback((k: keyof Messages) => messages[k], [messages]);
-  // The preview frame is the one place the converter paints its own surface, so it
-  // takes its hairline and radius from the theme rather than raw values.
-  const { token } = theme.useToken();
 
   const [file, setFile] = useState<File | null>(null);
+  const [dragOverBar, setDragOverBar] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [pct, setPct] = useState(0);
   const [engine, setEngine] = useState<{ loaded: number; total: number; source: EngineSource } | null>(null);
@@ -84,11 +110,12 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const [notice, setNotice] = useState<string | null>(null);
 
   const [toolTab, setToolTab] = useState<"auto" | "split">("auto");
-  const [layout, setLayout] = useState<"magnify" | "preserve" | "reflow" | "hybrid">("magnify");
+  const [layout, setLayout] = useState<AutoLayout>("magnify");
   const [device, setDevice] = useState<"phone" | "tablet">("phone");
   const [columns, setColumns] = useState<1 | 2 | 3 | 4 | "auto">("auto");
   const [fontScale, setFontScale] = useState(1);
   const [trimMargins, setTrimMargins] = useState(true);
+  const [advOpen, setAdvOpen] = useState(false);
   const [splitConfig, setSplitConfig] = useState<ColumnSplitConfig>(DEFAULT_SPLIT_CONFIG);
 
   const effectiveLayout: ConvertOptions["layout"] = toolTab === "split" ? "split" : layout;
@@ -124,17 +151,44 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     [],
   );
 
-  const reset = () => {
+  const reset = useCallback(() => {
     // A replaced/removed file must also stop the conversion started for the old one.
     abortRef.current?.abort();
-    if (result) URL.revokeObjectURL(result.url);
+    if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
     setResult(null);
     setPhase("idle");
     setPct(0);
     setEngine(null);
     setErrorKey(null);
     setNotice(null);
-  };
+  }, []);
+
+  const handlePickFile = useCallback(
+    (picked: File) => {
+      setFile(picked);
+      setDragOverBar(false);
+      reset();
+      return false; // prevent auto-upload; we process locally
+    },
+    [reset],
+  );
+
+  const handleRemoveFile = useCallback(() => {
+    setFile(null);
+    setDragOverBar(false);
+    reset();
+  }, [reset]);
+
+  const handleFileBarDrop = useCallback(
+    (e: DragEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setDragOverBar(false);
+      const dropped = e.dataTransfer?.files?.[0];
+      if (dropped) handlePickFile(dropped);
+    },
+    [handlePickFile],
+  );
 
   const onCancel = useCallback(() => {
     abortNoticeRef.current = t("cancelled");
@@ -264,37 +318,78 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
             : `${t("loadingEngine")} ${fmtMB(engine.loaded)}`;
 
   return (
-    <Card variant="borderless" className="rp-converter" style={{ margin: "0 auto" }}>
-      <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+    <Card variant="borderless" className="rp-converter">
+      <div className="rp-stack">
         {showHeader && (
-          <div>
-            <Typography.Title level={3} style={{ marginBottom: 4 }}>
+          <div className="rp-embedded-header">
+            <Typography.Title level={3} className="rp-embedded-title">
               <MobileOutlined /> {t("title")}
             </Typography.Title>
             <Typography.Text type="secondary">{t("subtitle")}</Typography.Text>
           </div>
         )}
 
-        <Upload.Dragger
-          accept="application/pdf,.pdf"
-          multiple={false}
-          maxCount={1}
-          beforeUpload={(f) => {
-            setFile(f as unknown as File);
-            reset();
-            return false; // prevent auto-upload; we process locally
-          }}
-          onRemove={() => {
-            setFile(null);
-            reset();
-          }}
-        >
-          <p className="ant-upload-drag-icon">
-            <InboxOutlined />
-          </p>
-          <p className="ant-upload-text">{t("dragHint")}</p>
-          <p className="ant-upload-hint">{t("dragHintSub")}</p>
-        </Upload.Dragger>
+        <div className="rp-file-zone">
+          {!file ? (
+            <Upload.Dragger
+              className="rp-dragger"
+              accept="application/pdf,.pdf"
+              multiple={false}
+              maxCount={1}
+              showUploadList={false}
+              beforeUpload={(f) => handlePickFile(f as unknown as File)}
+            >
+              <div className="rp-drop-inner">
+                <ModeDiagram kind="dropzone" />
+                <p className="ant-upload-text">{t("dragHint")}</p>
+                <p className="ant-upload-hint">{t("dragHintSub")}</p>
+              </div>
+            </Upload.Dragger>
+          ) : (
+            <div
+              className={`rp-file-bar${dragOverBar ? " is-drag-over" : ""}`}
+              data-testid="active-file-bar"
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOverBar(true);
+              }}
+              onDragLeave={() => setDragOverBar(false)}
+              onDrop={handleFileBarDrop}
+            >
+              <div className="rp-file-meta">
+                <span className="rp-file-icon" aria-hidden="true">
+                  <FilePdfOutlined />
+                </span>
+                <span className="rp-file-name" title={file.name}>
+                  {file.name}
+                </span>
+                <span className="rp-file-size">{fmtFileSize(file.size)}</span>
+              </div>
+              <div className="rp-file-actions">
+                <Upload
+                  accept="application/pdf,.pdf"
+                  multiple={false}
+                  maxCount={1}
+                  showUploadList={false}
+                  beforeUpload={(f) => handlePickFile(f as unknown as File)}
+                >
+                  <Button size="small" icon={<SwapOutlined />}>
+                    {t("replaceFile")}
+                  </Button>
+                </Upload>
+                <Button
+                  size="small"
+                  type="text"
+                  danger
+                  icon={<DeleteOutlined />}
+                  onClick={handleRemoveFile}
+                >
+                  {t("removeFile")}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
 
         <Tabs
           className="rp-mode-tabs"
@@ -304,44 +399,68 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           items={[
             {
               key: "auto",
-              label: t("tabAuto"),
+              label: (
+                <span className="rp-tab-item">
+                  <span className="rp-tab-title">{t("tabAuto")}</span>
+                  <span className="rp-tab-sub">{t("tabAutoSub")}</span>
+                </span>
+              ),
               children: (
-                <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-                  <div>
-                    <Space wrap align="center" className="rp-layout-row">
-                      <Typography.Text strong>{t("layout")}</Typography.Text>
-                      <Segmented
-                        value={layout}
-                        onChange={(v) =>
-                          changeSetting(() =>
-                            setLayout(v as "magnify" | "preserve" | "reflow" | "hybrid"),
-                          )
-                        }
-                        options={[
-                          { label: t("layoutMagnify"), value: "magnify" },
-                          { label: t("layoutHybrid"), value: "hybrid" },
-                          { label: t("layoutPreserve"), value: "preserve" },
-                          { label: t("layoutReflow"), value: "reflow" },
-                        ]}
-                      />
-                    </Space>
-                    <Typography.Paragraph className="rp-desc" type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
-                      {t(LAYOUT_DESC[layout])}
-                    </Typography.Paragraph>
-                    <Typography.Paragraph className="rp-note" type="secondary" style={{ marginTop: 10, marginBottom: 0 }}>
-                      {t("layoutComplexNote")}
-                    </Typography.Paragraph>
+                <div className="rp-tab-body">
+                  <div className="rp-layout-section">
+                    <Typography.Text strong className="rp-section-label">
+                      {t("layout")}
+                    </Typography.Text>
+                    <Segmented
+                      block
+                      className="rp-mode-cards"
+                      value={layout}
+                      onChange={(v) => changeSetting(() => setLayout(v as AutoLayout))}
+                      options={LAYOUT_OPTIONS.map((opt) => ({
+                        value: opt.value,
+                        label: (
+                          <div className="rp-mode-card">
+                            <ModeDiagram kind={opt.diagram} />
+                            <div className="rp-mode-card-head">
+                              <span className="rp-mode-card-title">{t(opt.titleKey)}</span>
+                              {opt.recommended && (
+                                <span className="rp-mode-rec">{t("recommended")}</span>
+                              )}
+                            </div>
+                            <span className="rp-mode-card-tag">{t(opt.tagKey)}</span>
+                          </div>
+                        ),
+                      }))}
+                    />
+                    <div className="rp-mode-detail">
+                      <Typography.Paragraph className="rp-desc" type="secondary">
+                        {t(LAYOUT_DESC[layout])}
+                      </Typography.Paragraph>
+                      <Typography.Paragraph className="rp-note" type="secondary">
+                        {t("layoutComplexNote")}
+                      </Typography.Paragraph>
+                    </div>
                   </div>
 
                   <Collapse
                     ghost
+                    className="rp-advanced-collapse"
+                    activeKey={advOpen ? ["adv"] : []}
+                    onChange={(keys) =>
+                      setAdvOpen(Array.isArray(keys) ? keys.includes("adv") : keys === "adv")
+                    }
                     items={[
                       {
                         key: "adv",
                         label: t("advanced"),
+                        extra: !advOpen ? (
+                          <span className="rp-adv-summary">
+                            {device === "tablet" ? t("deviceTablet") : t("devicePhone")}
+                          </span>
+                        ) : undefined,
                         children: (
-                          <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-                            <Space wrap>
+                          <div className="rp-adv-body">
+                            <Space wrap align="center">
                               <Typography.Text>{t("device")}</Typography.Text>
                               <Segmented
                                 value={device}
@@ -353,12 +472,12 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                               />
                             </Space>
                             {layout === "reflow" && (
-                              <>
-                                <Space wrap>
+                              <div className="rp-reflow-knobs">
+                                <Space wrap align="center">
                                   <Typography.Text>{t("columns")}</Typography.Text>
                                   <Select
                                     value={columns}
-                                    style={{ width: 160 }}
+                                    className="rp-col-select"
                                     onChange={(v) => changeSetting(() => setColumns(v))}
                                     options={[
                                       { label: t("colAuto"), value: "auto" },
@@ -369,8 +488,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                                     ]}
                                   />
                                 </Space>
-                                <div>
-                                  <Typography.Text>{t("fontScale")}: {fontScale.toFixed(1)}×</Typography.Text>
+                                <div className="rp-font-slider">
+                                  <Typography.Text>
+                                    {t("fontScale")}: {fontScale.toFixed(1)}×
+                                  </Typography.Text>
                                   <Slider
                                     min={0.6}
                                     max={2}
@@ -379,46 +500,54 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                                     onChange={(v) => changeSetting(() => setFontScale(v))}
                                   />
                                 </div>
-                                <Space>
-                                  <Switch checked={trimMargins} onChange={(v) => changeSetting(() => setTrimMargins(v))} />
+                                <Space align="center">
+                                  <Switch
+                                    checked={trimMargins}
+                                    onChange={(v) => changeSetting(() => setTrimMargins(v))}
+                                  />
                                   <Typography.Text>{t("trimMargins")}</Typography.Text>
                                 </Space>
-                              </>
+                              </div>
                             )}
-                          </Space>
+                          </div>
                         ),
                       },
                     ]}
                   />
-                </Space>
+                </div>
               ),
             },
             {
               key: "split",
               label: (
-                <span className="rp-tab-label">
-                  {t("layoutSplit")}
-                  <span className="rp-tab-badge">{t("tabSplitTag")}</span>
+                <span className="rp-tab-item">
+                  <span className="rp-tab-label">
+                    <span>{t("layoutSplit")}</span>
+                    <span className="rp-tab-badge">{t("tabSplitTag")}</span>
+                  </span>
+                  <span className="rp-tab-sub">{t("tabSplitSub")}</span>
                 </span>
               ),
               children: (
-                <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-                  <Typography.Paragraph className="rp-desc" type="secondary" style={{ margin: 0 }}>
-                    {t("descSplit")}
-                  </Typography.Paragraph>
+                <div className="rp-tab-body">
+                  <div className="rp-mode-detail">
+                    <Typography.Paragraph className="rp-desc" type="secondary">
+                      {t("descSplit")}
+                    </Typography.Paragraph>
+                  </div>
                   <ColumnSplitEditor
                     file={file}
                     value={splitConfig}
                     onChange={(next) => changeSetting(() => setSplitConfig(next))}
                     messages={messages}
                   />
-                </Space>
+                </div>
               ),
             },
           ]}
         />
 
-        <div data-testid="convert-btn">
+        <div data-testid="convert-btn" className="rp-cta-wrap">
           <Button
             type="primary"
             size="large"
@@ -438,19 +567,21 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
         </div>
 
         {phase === "busy" && (
-          <Space orientation="vertical" size="small" style={{ width: "100%" }}>
-            <Typography.Text type="secondary" data-testid="status-line">
-              {statusLine}
-            </Typography.Text>
+          <div className="rp-busy-card">
+            <div className="rp-busy-row">
+              <Typography.Text type="secondary" data-testid="status-line">
+                {statusLine}
+              </Typography.Text>
+              <div data-testid="cancel-btn">
+                <Button size="small" onClick={onCancel}>
+                  {t("cancel")}
+                </Button>
+              </div>
+            </div>
             {/* The bar counts pages, so it stays hidden until the first page
                 lands — a 0% bar next to a download counter reads as stuck. */}
             {pct > 0 && <Progress percent={pct} status="active" />}
-            <div data-testid="cancel-btn">
-              <Button size="small" onClick={onCancel}>
-                {t("cancel")}
-              </Button>
-            </div>
-          </Space>
+          </div>
         )}
 
         {phase === "error" && errorKey && (
@@ -460,43 +591,50 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
         {notice && phase !== "busy" && <Alert type="info" showIcon title={notice} />}
 
         {phase === "done" && result && (
-          <Card size="small" title={t("resultTitle")}>
-            <Space orientation="vertical" style={{ width: "100%" }} size="middle">
-              <iframe
-                title={t("previewTitle")}
-                src={result.url}
-                className="rp-preview"
-                style={{
-                  width: "100%",
-                  height: 420,
-                  border: `1px solid ${token.colorBorderSecondary}`,
-                  borderRadius: token.borderRadiusSM,
-                }}
-              />
-              <div data-testid="download-btn">
-                <Button
-                  type="primary"
-                  icon={<DownloadOutlined />}
-                  onClick={() => saveAs(result.url, result.name)}
-                >
-                  {toolTab === "split"
-                    ? t("splitDownload")
-                    : device === "tablet"
-                      ? t("downloadTablet")
-                      : t("download")}{" "}
-                  (
-                {result.size >= 1024 * 1024
-                  ? `${(result.size / 1024 / 1024).toFixed(1)} MB`
-                  : `${Math.max(1, Math.round(result.size / 1024))} KB`}
-                )
-                </Button>
+          <div className="rp-result-card">
+            <div className="rp-result-head">
+              <div className="rp-result-info">
+                <CheckCircleFilled className="rp-result-check" />
+                <div>
+                  <div className="rp-result-title">{t("resultTitle")}</div>
+                  <div className="rp-result-sub">
+                    {result.name} · {fmtFileSize(result.size)}
+                  </div>
+                </div>
               </div>
-            </Space>
-          </Card>
+              <div className="rp-result-actions">
+                <Button
+                  icon={<ExportOutlined />}
+                  href={result.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t("openPreview")}
+                </Button>
+                <div data-testid="download-btn">
+                  <Button
+                    type="primary"
+                    icon={<DownloadOutlined />}
+                    onClick={() => saveAs(result.url, result.name)}
+                  >
+                    {toolTab === "split"
+                      ? t("splitDownload")
+                      : device === "tablet"
+                        ? t("downloadTablet")
+                        : t("download")}{" "}
+                    ({fmtFileSize(result.size)})
+                  </Button>
+                </div>
+              </div>
+            </div>
+            <iframe
+              title={t("previewTitle")}
+              src={result.url}
+              className="rp-preview"
+            />
+          </div>
         )}
-
-        <span className="rp-priv"><i className="r" />{t("privacy")}</span>
-      </Space>
+      </div>
     </Card>
   );
 }

@@ -70,7 +70,24 @@ export type MsgKey =
   | "splitConvert"
   | "splitDownload"
   | "splitAdvanced"
-  | "splitPreviewUnavailable";
+  | "splitPreviewUnavailable"
+  | "tabAutoSub"
+  | "tabSplitSub"
+  | "modeTagMagnify"
+  | "modeTagHybrid"
+  | "modeTagPreserve"
+  | "modeTagReflow"
+  | "recommended"
+  | "replaceFile"
+  | "removeFile"
+  | "openPreview"
+  | "splitPresets"
+  | "splitPreset2"
+  | "splitPreset3"
+  | "splitPreset4"
+  | "splitPreset2x2"
+  | "splitEmptyHint"
+  | "splitSkippedBanner";
 
 export type Messages = Record<MsgKey, string>;
 
@@ -153,6 +170,23 @@ export const zh: Messages = {
   splitDownload: "下载分栏版 PDF",
   splitAdvanced: "更多裁切选项（重叠 / 跳页 / 折页顺序）",
   splitPreviewUnavailable: "当前环境无法渲染页面预览，仍可直接按配置裁切。",
+  tabAutoSub: "自动识别栏位与文字",
+  tabSplitSub: "拖线对齐，无损矢量切分",
+  modeTagMagnify: "多栏论文首选",
+  modeTagHybrid: "标题+双栏混排",
+  modeTagPreserve: "整页忠实缩放",
+  modeTagReflow: "纯文字大字",
+  recommended: "推荐",
+  replaceFile: "更换文件",
+  removeFile: "移除",
+  openPreview: "新窗口打开",
+  splitPresets: "常用分栏",
+  splitPreset2: "2 栏",
+  splitPreset3: "3 栏",
+  splitPreset4: "4 栏",
+  splitPreset2x2: "2×2",
+  splitEmptyHint: "选择 PDF 后，可直接在真实页面上拖动红线对齐栏位与白边",
+  splitSkippedBanner: "本页已跳过裁切，保持原样输出",
 };
 
 export const en: Messages = {
@@ -235,4 +269,21 @@ export const en: Messages = {
   splitDownload: "Download split PDF",
   splitAdvanced: "More split options (overlap / skip / order)",
   splitPreviewUnavailable: "Preview unavailable in this environment — you can still split using the settings above.",
+  tabAutoSub: "Auto-detect columns & text",
+  tabSplitSub: "Drag cut lines, lossless vector",
+  modeTagMagnify: "Best for papers",
+  modeTagHybrid: "Mixed layouts",
+  modeTagPreserve: "Faithful scale",
+  modeTagReflow: "Big prose text",
+  recommended: "Best",
+  replaceFile: "Replace",
+  removeFile: "Remove",
+  openPreview: "Open in tab",
+  splitPresets: "Presets",
+  splitPreset2: "2 cols",
+  splitPreset3: "3 cols",
+  splitPreset4: "4 cols",
+  splitPreset2x2: "2×2",
+  splitEmptyHint: "Choose a PDF to drag cut lines directly on your actual pages",
+  splitSkippedBanner: "Skipped — kept as original",
 };

@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ConfigProvider, Segmented } from "antd";
+import { GithubOutlined } from "@ant-design/icons";
 import { PdfToMobile } from "../src/ui/PdfToMobile.js";
 import { zh, en } from "../src/ui/messages.js";
 import { convertPdf, type ConvertPdfConfig } from "../src/engine/convertPdf.js";
@@ -26,43 +27,23 @@ const initialLang: "zh" | "en" =
     ? "zh"
     : "en";
 
-/** Demo-page (hero) copy — kept out of the reusable component's message dict. */
-const HERO = {
+/** Demo-page shell copy — kept out of the reusable component's message dict. */
+const SHELL_COPY = {
   zh: {
-    nav: ["模式", "原理", "本地 · 不上传"],
-    kicker: "光学重排",
-    kickerId: "本地引擎",
-    h1: ["把小字分栏，重新", "对焦", "到手机。"] as const,
-    lede: "逐栏放大到铺满手机，或把整页重排成一条大字轨道。转换全程在你的浏览器里完成，文件不上传。",
-    specs: [
-      ["引擎", "k2pdfopt · WASM"],
-      ["数据", "仅本机"],
-      ["适用", "多栏 · 扫描件"],
-      ["输出", "手机版 PDF"],
-    ],
-    specimen:
-      "原生放大受几何约束：一个区块被缩放到铺满屏幕宽度时，能变大的倍数只取决于它原本有多窄。半栏宽的区块放大约两倍，满页宽的区块几乎不动。这正是双栏页能干净放大、而单栏页放大不了的原因——也是为什么在手机上让满宽文字变大，靠的是重排，而不是缩放。",
-    loupe: ["半栏宽 = ", "两倍", "字号"] as const,
-    formula: ["字号 ≈", "屏宽", "÷", "栏宽"] as const,
-    toolsTitle: "更多工具 · 同款作者",
+    pageTitle: "ReflowPDF — PDF 放大 / 重排，手机阅读",
+    trust: "纯本地处理 · 不上传文件",
+    h1: "把宽版多栏 PDF，变成手机好读的竖屏大字",
+    lede: "自动放大分栏或智能重排，也支持手拖红线无损裁切。全程在你的浏览器本地完成。",
+    toolsTitle: "更多工具",
+    githubAria: "在 GitHub 查看源码",
   },
   en: {
-    nav: ["MODES", "OPTICS", "LOCAL · NO UPLOAD"],
-    kicker: "Optical reflow",
-    kickerId: "on-device",
-    h1: ["Bring small columns into ", "focus.", ""] as const,
-    lede: "Magnify each column to fill the phone, or reflow the page into one large, legible track. The whole conversion runs in your browser — nothing uploaded.",
-    specs: [
-      ["Engine", "k2pdfopt · WASM"],
-      ["Data path", "on-device only"],
-      ["Handles", "multi-col · scans"],
-      ["Output", "phone PDF"],
-    ],
-    specimen:
-      "The magnification a native column gains is bounded by geometry: a region scaled to fit the screen width grows only in proportion to how narrow it already is. A half-width column doubles; a full-width column barely moves. This is why two-column pages enlarge cleanly while single-column pages resist — and why reflow, not scaling, is the lever for full-width text on a phone.",
-    loupe: ["A half-width column ", "doubles", ""] as const,
-    formula: ["text size ≈", "screen width", "÷", "column width"] as const,
-    toolsTitle: "More tools · same author",
+    pageTitle: "ReflowPDF — Enlarge & reflow PDFs for phone reading",
+    trust: "Local in browser · Never uploaded",
+    h1: "Make wide PDFs effortless to read on your phone",
+    lede: "Magnify columns, smart-reflow pages, or drag cut lines for lossless splitting — 100% in your browser.",
+    toolsTitle: "More tools",
+    githubAria: "View source on GitHub",
   },
 } as const;
 
@@ -90,27 +71,43 @@ const TOOLS = [
   },
 ] as const;
 
+function BrandEmblem() {
+  return (
+    <svg className="rp-brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <rect x="2" y="4" width="10" height="20" rx="2.5" stroke="currentColor" strokeWidth="1.75" />
+      <line x1="5" y1="9" x2="9" y2="9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <line x1="5" y1="13" x2="9" y2="13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <line x1="5" y1="17" x2="8" y2="17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <rect x="15" y="2" width="11" height="24" rx="3" fill="var(--lens-soft, #ebf3fc)" stroke="var(--lens, #1664c0)" strokeWidth="1.75" />
+      <line x1="18" y1="8" x2="23" y2="8" stroke="var(--lens, #1664c0)" strokeWidth="2" strokeLinecap="round" />
+      <line x1="18" y1="13" x2="23" y2="13" stroke="var(--lens, #1664c0)" strokeWidth="1.75" strokeLinecap="round" />
+      <line x1="18" y1="18" x2="21.5" y2="18" stroke="var(--lens, #1664c0)" strokeWidth="1.75" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function App() {
   const [lang, setLang] = useState<"zh" | "en">(initialLang);
   const messages = lang === "en" ? en : zh;
-  const h = HERO[lang];
+  const h = SHELL_COPY[lang];
   useEffect(() => {
     document.documentElement.lang = lang;
-  }, [lang]);
+    document.title = h.pageTitle;
+  }, [lang, h.pageTitle]);
 
   return (
     <ConfigProvider theme={opticalTheme}>
       <div className="rp">
-        <div className="rp-topline" />
         <header className="rp-top">
           <div className="rp-brand">
-            <span className="rp-lensmark" />
-            ReflowPDF
+            <BrandEmblem />
+            <span>ReflowPDF</span>
           </div>
-          <nav>
-            <span className="k">{h.nav[0]}</span>
-            <span className="k">{h.nav[1]}</span>
-            <span className="k b">{h.nav[2]}</span>
+          <div className="rp-top-right">
+            <span className="rp-trust-pill">
+              <i aria-hidden="true" />
+              {h.trust}
+            </span>
             <span className="rp-lang">
               <Segmented
                 size="small"
@@ -122,76 +119,47 @@ function App() {
                 ]}
               />
             </span>
-          </nav>
+            <a
+              className="rp-gh-link"
+              href={__REPO_URL__}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={h.githubAria}
+            >
+              <GithubOutlined />
+            </a>
+          </div>
         </header>
 
         <main>
-          <section className="rp-hero">
-          <div className="rp-hcol left">
-            <div className="rp-kicker">
-              <span>{h.kicker}</span>
-              <span className="id">{h.kickerId}</span>
-            </div>
-            <h1 className="rp-h1">
-              {h.h1[0]}
-              <span className="hl">{h.h1[1]}</span>
-              {h.h1[2]}
-            </h1>
+          <section className="rp-intro">
+            <h1 className="rp-h1">{h.h1}</h1>
             <p className="rp-lede">{h.lede}</p>
-            <div className="rp-specs">
-              {h.specs.map(([k, v]) => (
-                <div className="rp-spec" key={k}>
-                  <div className="k">{k}</div>
-                  <div className="v">{v}</div>
-                </div>
+          </section>
+
+          <section className="rp-panelwrap">
+            <PdfToMobile engineConfig={engineConfig} messages={messages} showHeader={false} />
+          </section>
+
+          <section className="rp-tools">
+            <h2 className="rp-tools-head">{h.toolsTitle}</h2>
+            <div className="rp-tools-grid">
+              {TOOLS.map((tool) => (
+                <a className="rp-tool" href={tool.href} target="_blank" rel="noopener noreferrer" key={tool.href}>
+                  <span className="rp-tool-name">
+                    {tool.name[lang]}
+                    <span className="rp-tool-arrow" aria-hidden="true">↗</span>
+                  </span>
+                  <span className="rp-tool-desc">{tool.desc[lang]}</span>
+                </a>
               ))}
             </div>
-          </div>
-
-          <div className="rp-hcol bench rp-bench">
-            <div className="rp-specimen" aria-hidden="true">{h.specimen}</div>
-            <div className="rp-loupe">
-              <div className="z">
-                {h.loupe[0]}
-                <span className="rp-loupe-keep">
-                  <b>{h.loupe[1]}</b>
-                  {h.loupe[2]}
-                </span>
-              </div>
-            </div>
-            <div className="rp-formula">
-              <span className="eq">{h.formula[0]}</span>
-              <span className="r">{h.formula[1]}</span>
-              <span>{h.formula[2]}</span>
-              <span className="r">{h.formula[3]}</span>
-            </div>
-          </div>
-        </section>
-
-        <section className="rp-panelwrap">
-          <span className="rp-paneltag">{messages.panelTag}</span>
-          <PdfToMobile engineConfig={engineConfig} messages={messages} showHeader={false} />
-        </section>
-
-        <section className="rp-tools">
-          <div className="rp-tools-head">{h.toolsTitle}</div>
-          <div className="rp-tools-grid">
-            {TOOLS.map((tool) => (
-              <a className="rp-tool" href={tool.href} target="_blank" rel="noopener noreferrer" key={tool.href}>
-                <span className="rp-tool-name">
-                  {tool.name[lang]}
-                  <i>↗</i>
-                </span>
-                <span className="rp-tool-desc">{tool.desc[lang]}</span>
-              </a>
-            ))}
-          </div>
           </section>
         </main>
 
         <footer className="rp-footer">
           <a href={__REPO_URL__} target="_blank" rel="noopener noreferrer">
-            ⭐ GitHub:{__REPO_URL__.replace("https://github.com/", "")}
+            GitHub · {__REPO_URL__.replace("https://github.com/", "")}
           </a>
           <span>{messages.footerNote}</span>
         </footer>

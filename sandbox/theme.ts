@@ -1,50 +1,49 @@
 import type { ThemeConfig } from "antd";
 
 /**
- * Direction B — "Optical Instrument".
- * antd is the interaction/accessibility substrate; the visual identity comes
- * from these tokens (CSS-variable theme) plus sandbox/design.css. The goal is a
- * precise, light instrument look — cool white, graphite ink, one lens-blue —
- * that reads as nothing like default antd.
+ * "Reading Workbench" — light, studio-grade utility theme.
+ * antd 6 provides the interaction & accessibility substrate; the visual identity
+ * comes from these tokens plus sandbox/design.css. Shared palette hex values
+ * are kept byte-identical with `:root` in sandbox/design.css (enforced by
+ * `npm run audit:design`).
  */
 export const opticalTheme: ThemeConfig = {
-  // antd 6 emits CSS variables by default — no cssVar flag needed.
   token: {
-    colorPrimary: "#1466B3", // lens blue
-    colorInfo: "#1466B3",
-    colorError: "#C43A31", // the single reticle red
-    colorLink: "#1466B3",
-    colorTextBase: "#141A1E", // graphite
-    colorText: "#141A1E",
-    colorTextSecondary: "#4A555C",
-    colorTextTertiary: "#646E75",
-    colorBorder: "#D3DADE",
-    colorBorderSecondary: "#E5EAED",
+    colorPrimary: "#1664C0", // lens blue
+    colorInfo: "#1664C0",
+    colorError: "#C8372D", // reticle vermilion
+    colorLink: "#1664C0",
+    colorTextBase: "#111820", // graphite
+    colorText: "#111820",
+    colorTextSecondary: "#475460",
+    colorTextTertiary: "#5F6B76",
+    colorBorder: "#DCE3EA",
+    colorBorderSecondary: "#EAEFF4",
     colorBgContainer: "#FFFFFF",
     colorBgElevated: "#FFFFFF",
-    colorBgLayout: "#EEF1F3",
+    colorBgLayout: "#F5F7FA",
     borderRadius: 10,
     borderRadiusSM: 8,
-    borderRadiusLG: 12,
+    borderRadiusLG: 14,
     fontFamily:
       "'Inter', system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif",
     fontSize: 15,
-    controlHeight: 42,
+    controlHeight: 40,
     controlHeightLG: 50,
     lineWidth: 1,
     wireframe: false,
   },
   components: {
     Segmented: {
-      trackBg: "#EEF1F3",
-      itemSelectedBg: "#1466B3",
+      trackBg: "#F5F7FA",
+      itemSelectedBg: "#1664C0",
       itemSelectedColor: "#FFFFFF",
-      itemHoverBg: "#E3EEF8",
-      itemHoverColor: "#141A1E",
+      itemHoverBg: "#EBF3FC",
+      itemHoverColor: "#111820",
       trackPadding: 4,
       borderRadius: 10,
       borderRadiusSM: 8,
-      controlHeight: 46,
+      controlHeight: 42,
     },
     Button: {
       fontWeight: 600,
@@ -54,8 +53,8 @@ export const opticalTheme: ThemeConfig = {
     },
     Card: { colorBgContainer: "#FFFFFF", boxShadowTertiary: "none" },
     Alert: { borderRadiusLG: 10 },
-    Collapse: { headerPadding: "8px 0", contentPadding: "4px 0 0" },
-    Progress: { defaultColor: "#1466B3" },
-    Slider: { trackBg: "#1466B3", handleColor: "#1466B3" },
+    Collapse: { headerPadding: "10px 0", contentPadding: "4px 0 8px" },
+    Progress: { defaultColor: "#1664C0" },
+    Slider: { trackBg: "#1664C0", handleColor: "#1664C0" },
   },
 };
