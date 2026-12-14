@@ -1,0 +1,165 @@
+[
+  {
+    "code": "en",
+    "htmlLang": "en",
+    "hreflang": "en",
+    "ogLocale": "en_US",
+    "antdLocale": "en_US",
+    "dir": "ltr",
+    "nativeName": "English",
+    "default": true
+  },
+  {
+    "code": "zh",
+    "htmlLang": "zh-CN",
+    "hreflang": "zh-CN",
+    "ogLocale": "zh_CN",
+    "antdLocale": "zh_CN",
+    "dir": "ltr",
+    "nativeName": "简体中文"
+  },
+  {
+    "code": "zh-hant",
+    "htmlLang": "zh-TW",
+    "hreflang": "zh-Hant",
+    "ogLocale": "zh_TW",
+    "antdLocale": "zh_TW",
+    "dir": "ltr",
+    "nativeName": "繁體中文"
+  },
+  {
+    "code": "ja",
+    "htmlLang": "ja",
+    "hreflang": "ja",
+    "ogLocale": "ja_JP",
+    "antdLocale": "ja_JP",
+    "dir": "ltr",
+    "nativeName": "日本語"
+  },
+  {
+    "code": "ko",
+    "htmlLang": "ko",
+    "hreflang": "ko",
+    "ogLocale": "ko_KR",
+    "antdLocale": "ko_KR",
+    "dir": "ltr",
+    "nativeName": "한국어"
+  },
+  {
+    "code": "es",
+    "htmlLang": "es",
+    "hreflang": "es",
+    "ogLocale": "es_ES",
+    "antdLocale": "es_ES",
+    "dir": "ltr",
+    "nativeName": "Español"
+  },
+  {
+    "code": "pt",
+    "htmlLang": "pt-BR",
+    "hreflang": "pt-BR",
+    "ogLocale": "pt_BR",
+    "antdLocale": "pt_BR",
+    "dir": "ltr",
+    "nativeName": "Português (BR)"
+  },
+  {
+    "code": "fr",
+    "htmlLang": "fr",
+    "hreflang": "fr",
+    "ogLocale": "fr_FR",
+    "antdLocale": "fr_FR",
+    "dir": "ltr",
+    "nativeName": "Français"
+  },
+  {
+    "code": "de",
+    "htmlLang": "de",
+    "hreflang": "de",
+    "ogLocale": "de_DE",
+    "antdLocale": "de_DE",
+    "dir": "ltr",
+    "nativeName": "Deutsch"
+  },
+  {
+    "code": "it",
+    "htmlLang": "it",
+    "hreflang": "it",
+    "ogLocale": "it_IT",
+    "antdLocale": "it_IT",
+    "dir": "ltr",
+    "nativeName": "Italiano"
+  },
+  {
+    "code": "ru",
+    "htmlLang": "ru",
+    "hreflang": "ru",
+    "ogLocale": "ru_RU",
+    "antdLocale": "ru_RU",
+    "dir": "ltr",
+    "nativeName": "Русский"
+  },
+  {
+    "code": "ar",
+    "htmlLang": "ar",
+    "hreflang": "ar",
+    "ogLocale": "ar_AR",
+    "antdLocale": "ar_EG",
+    "dir": "rtl",
+    "nativeName": "العربية"
+  },
+  {
+    "code": "hi",
+    "htmlLang": "hi",
+    "hreflang": "hi",
+    "ogLocale": "hi_IN",
+    "antdLocale": "hi_IN",
+    "dir": "ltr",
+    "nativeName": "हिन्दी"
+  },
+  {
+    "code": "id",
+    "htmlLang": "id",
+    "hreflang": "id",
+    "ogLocale": "id_ID",
+    "antdLocale": "id_ID",
+    "dir": "ltr",
+    "nativeName": "Bahasa Indonesia"
+  },
+  {
+    "code": "th",
+    "htmlLang": "th",
+    "hreflang": "th",
+    "ogLocale": "th_TH",
+    "antdLocale": "th_TH",
+    "dir": "ltr",
+    "nativeName": "ไทย"
+  },
+  {
+    "code": "tr",
+    "htmlLang": "tr",
+    "hreflang": "tr",
+    "ogLocale": "tr_TR",
+    "antdLocale": "tr_TR",
+    "dir": "ltr",
+    "nativeName": "Türkçe"
+  },
+  {
+    "code": "vi",
+    "htmlLang": "vi",
+    "hreflang": "vi",
+    "ogLocale": "vi_VN",
+    "antdLocale": "vi_VN",
+    "dir": "ltr",
+    "nativeName": "Tiếng Việt"
+  },
+  {
+    "code": "bn",
+    "htmlLang": "bn",
+    "hreflang": "bn",
+    "ogLocale": "bn_BD",
+    "antdLocale": "bn_BD",
+    "dir": "ltr",
+    "nativeName": "বাংলা"
+  }
+]

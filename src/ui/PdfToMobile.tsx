@@ -34,7 +34,7 @@ import {
   type ColumnSplitConfig,
 } from "./ColumnSplitEditor.js";
 import { ModeDiagram, type ModeDiagramKind } from "./ModeDiagram.js";
-import { zh, type Messages } from "./messages.js";
+import { formatMessage, zh, type Messages } from "./messages.js";
 
 type ConvertFn = (input: Uint8Array, opts: ConvertOptions) => Promise<Uint8Array>;
 
@@ -308,14 +308,17 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   // then page progress.
   const statusLine =
     pct > 0
-      ? `${t("converting")} ${pct}%`
+      ? formatMessage(t("convertingPct"), { pct })
       : !engine
         ? `${t("converting")}…`
         : engine.source === "cache"
           ? t("engineReadyFromCache")
           : engine.total > engine.loaded
-            ? `${t("loadingEngine")} ${fmtMB(engine.loaded)} / ${fmtMB(engine.total)}`
-            : `${t("loadingEngine")} ${fmtMB(engine.loaded)}`;
+            ? formatMessage(t("loadingEngineProgress"), {
+                loaded: fmtMB(engine.loaded),
+                total: fmtMB(engine.total),
+              })
+            : formatMessage(t("loadingEngineLoaded"), { loaded: fmtMB(engine.loaded) });
 
   return (
     <Card variant="borderless" className="rp-converter">
@@ -360,10 +363,12 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                 <span className="rp-file-icon" aria-hidden="true">
                   <FilePdfOutlined />
                 </span>
-                <span className="rp-file-name" title={file.name}>
+                <span className="rp-file-name" dir="ltr" title={file.name}>
                   {file.name}
                 </span>
-                <span className="rp-file-size">{fmtFileSize(file.size)}</span>
+                <span className="rp-file-size" dir="ltr">
+                  {fmtFileSize(file.size)}
+                </span>
               </div>
               <div className="rp-file-actions">
                 <Upload
@@ -490,7 +495,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                                 </Space>
                                 <div className="rp-font-slider">
                                   <Typography.Text>
-                                    {t("fontScale")}: {fontScale.toFixed(1)}×
+                                    {formatMessage(t("fontScaleValue"), { scale: fontScale.toFixed(1) })}
                                   </Typography.Text>
                                   <Slider
                                     min={0.6}
@@ -597,7 +602,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                 <CheckCircleFilled className="rp-result-check" />
                 <div>
                   <div className="rp-result-title">{t("resultTitle")}</div>
-                  <div className="rp-result-sub">
+                  <div className="rp-result-sub" dir="ltr">
                     {result.name} · {fmtFileSize(result.size)}
                   </div>
                 </div>

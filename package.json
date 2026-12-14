@@ -8,7 +8,7 @@
   "scripts": {
     "build:wasm": "bash scripts/build.sh",
     "dev": "vite",
-    "build:pages": "vite build",
+    "build:pages": "vite build && node scripts/generate-locale-pages.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "audit:design": "node scripts/check-design-tokens.mjs",

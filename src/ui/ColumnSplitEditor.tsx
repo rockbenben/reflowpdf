@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Collapse, Input, InputNumber, Space, Switch, Typography } from "antd";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Button, Collapse, ConfigProvider, Input, InputNumber, Space, Switch, Typography } from "antd";
 import {
   AimOutlined,
   LeftOutlined,
@@ -14,7 +14,7 @@ import {
   type ColumnSplitOptions,
 } from "../engine/columnSplit.js";
 import type { TextItem } from "../engine/segment.js";
-import type { Messages } from "./messages.js";
+import { formatMessage, type Messages } from "./messages.js";
 
 export interface ColumnSplitConfig extends Required<ColumnSplitOptions> {}
 
@@ -74,6 +74,8 @@ interface PdfDocLike {
 }
 
 export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSplitEditorProps) {
+  const { direction } = useContext(ConfigProvider.ConfigContext);
+  const isRtl = direction === "rtl";
   const [numPages, setNumPages] = useState(0);
   const [pageNo, setPageNo] = useState(1);
   const [previewReady, setPreviewReady] = useState(false);
@@ -345,18 +347,18 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
               <Space size="small" wrap>
                 <Button
                   size="small"
-                  icon={<LeftOutlined />}
+                  icon={isRtl ? <RightOutlined /> : <LeftOutlined />}
                   disabled={pageNo <= 1}
                   onClick={() => setPageNo((p) => Math.max(1, p - 1))}
                 >
                   {messages.splitPrev}
                 </Button>
-                <Typography.Text className="rp-split-pagenum">
+                <Typography.Text className="rp-split-pagenum" dir="ltr">
                   {pageNo} / {numPages}
                 </Typography.Text>
                 <Button
                   size="small"
-                  icon={<RightOutlined />}
+                  icon={isRtl ? <LeftOutlined /> : <RightOutlined />}
                   iconPlacement="end"
                   disabled={pageNo >= numPages}
                   onClick={() => setPageNo((p) => Math.min(numPages, p + 1))}
@@ -391,7 +393,7 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
             {detectNotice && <Alert type="info" showIcon title={detectNotice} />}
 
             <div className="rp-split-stage-frame">
-              <div className="rp-split-stage" data-testid="split-stage">
+              <div className="rp-split-stage" dir="ltr" data-testid="split-stage">
                 <canvas ref={canvasRef} />
 
                 {/* Trimmed outer margin masks give immediate visual feedback when dragging edge lines inward. */}
@@ -442,7 +444,7 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
                     key={`v-${idx}`}
                     role="slider"
                     tabIndex={0}
-                    aria-label={`Column cut ${idx + 1}`}
+                    aria-label={formatMessage(messages.splitColCutAria, { index: idx + 1 })}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(c * 100)}
@@ -484,7 +486,7 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
                     key={`h-${idx}`}
                     role="slider"
                     tabIndex={0}
-                    aria-label={`Row cut ${idx + 1}`}
+                    aria-label={formatMessage(messages.splitRowCutAria, { index: idx + 1 })}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(c * 100)}
@@ -526,7 +528,7 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
           </div>
         ) : (
           <div className="rp-split-schematic-wrap">
-            <div className="rp-split-schematic-sheet" aria-hidden="true">
+            <div className="rp-split-schematic-sheet" dir="ltr" aria-hidden="true">
               {value.colCuts.slice(1, -1).map((c, idx) => (
                 <span
                   key={`sc-v-${idx}`}

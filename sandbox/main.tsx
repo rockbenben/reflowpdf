@@ -1,19 +1,40 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { ConfigProvider, Segmented } from "antd";
-import { GithubOutlined } from "@ant-design/icons";
+import { Button, ConfigProvider, Dropdown, type MenuProps } from "antd";
+import type { Locale as AntdLocale } from "antd/es/locale";
+import { DownOutlined, GithubOutlined, GlobalOutlined } from "@ant-design/icons";
 import { PdfToMobile } from "../src/ui/PdfToMobile.js";
-import { zh, en } from "../src/ui/messages.js";
+import { type LocaleBundle } from "../src/ui/messages.js";
+import {
+  LOCALES,
+  buildLocalePath,
+  getLocaleMeta,
+  loadAntdLocale,
+  loadLocaleBundle,
+  parseLocaleFromPath,
+  type LocaleCode,
+} from "../src/ui/localeRouting.js";
 import { convertPdf, type ConvertPdfConfig } from "../src/engine/convertPdf.js";
 import { opticalTheme } from "./theme.js";
 import "./design.css";
 
-// Injected at build time from GITHUB_REPOSITORY (see vite.config.ts).
+// Injected at build time (see vite.config.ts).
 declare const __REPO_URL__: string;
+declare const __SITE_URL__: string;
+declare const __ENGINE_BASE_URL__: string;
 
-// Resolve the engine glue relative to the current page so it works both at the
-// site root (local preview) and under a GitHub Pages subpath (/<repo>/).
-const moduleUrl = new URL("k2pdfopt.mjs", document.baseURI).href;
+const { locale: initialLocale, basePath } = parseLocaleFromPath(
+  location.pathname,
+  document.querySelector('meta[name="rp-locale"]')?.getAttribute("content"),
+);
+
+// Resolve k2pdfopt.mjs relative to the deployment root (not the locale subpath like /ja/)
+// or from an explicit CDN/origin override via VITE_ENGINE_BASE_URL.
+const engineBaseUrl =
+  typeof __ENGINE_BASE_URL__ === "string" && __ENGINE_BASE_URL__.trim()
+    ? __ENGINE_BASE_URL__.trim()
+    : new URL(basePath, location.origin).href;
+const moduleUrl = new URL("k2pdfopt.mjs", engineBaseUrl).href;
 
 const engineConfig: ConvertPdfConfig = {
   moduleUrl,
@@ -21,55 +42,21 @@ const engineConfig: ConvertPdfConfig = {
     new Worker(new URL("../src/engine/worker.ts", import.meta.url), { type: "module" }),
 };
 
-/** First-load language: Chinese browsers → zh, everyone else → en. */
-const initialLang: "zh" | "en" =
-  typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("zh")
-    ? "zh"
-    : "en";
-
-/** Demo-page shell copy — kept out of the reusable component's message dict. */
-const SHELL_COPY = {
-  zh: {
-    pageTitle: "ReflowPDF — PDF 放大 / 重排，手机阅读",
-    trust: "纯本地处理 · 不上传文件",
-    h1: "把宽版多栏 PDF，变成手机好读的竖屏大字",
-    lede: "自动放大分栏或智能重排，也支持手拖红线无损裁切。全程在你的浏览器本地完成。",
-    toolsTitle: "更多工具",
-    githubAria: "在 GitHub 查看源码",
-  },
-  en: {
-    pageTitle: "ReflowPDF — Enlarge & reflow PDFs for phone reading",
-    trust: "Local in browser · Never uploaded",
-    h1: "Make wide PDFs effortless to read on your phone",
-    lede: "Magnify columns, smart-reflow pages, or drag cut lines for lossless splitting — 100% in your browser.",
-    toolsTitle: "More tools",
-    githubAria: "View source on GitHub",
-  },
-} as const;
-
 /** Sibling tools (the newzone.top family) — cross-links, opens in a new tab. */
 const TOOLS = [
-  {
-    href: "https://www.aishort.top",
-    name: { zh: "AI Short", en: "AI Short" },
-    desc: { zh: "ChatGPT 快捷指令 / 提示词库", en: "ChatGPT prompt shortcuts" },
-  },
-  {
-    href: "https://prompt.newzone.top",
-    name: { zh: "AI 绘图提示词", en: "AI Image Prompts" },
-    desc: { zh: "AI 绘图关键词生成器", en: "AI image-prompt generator" },
-  },
-  {
-    href: "https://tools.newzone.top",
-    name: { zh: "AI 工具箱", en: "AI Toolbox" },
-    desc: { zh: "在线 AI 小工具集", en: "Handy in-browser AI tools" },
-  },
-  {
-    href: "https://talk.newzone.top",
-    name: { zh: "AI 思想家圆桌", en: "AI Thinkers’ Roundtable" },
-    desc: { zh: "多 AI 圆桌讨论", en: "Multi-AI roundtable chat" },
-  },
+  { id: "aishort", href: "https://www.aishort.top" },
+  { id: "prompt", href: "https://prompt.newzone.top" },
+  { id: "toolbox", href: "https://tools.newzone.top" },
+  { id: "talk", href: "https://talk.newzone.top" },
 ] as const;
+
+function savePreferredLocale(code: LocaleCode) {
+  try {
+    localStorage.setItem("reflowpdf.lang", code);
+  } catch {
+    // Ignore storage failures in restricted browsing contexts.
+  }
+}
 
 function BrandEmblem() {
   return (
@@ -86,18 +73,99 @@ function BrandEmblem() {
   );
 }
 
-function App() {
-  const [lang, setLang] = useState<"zh" | "en">(initialLang);
-  const messages = lang === "en" ? en : zh;
-  const h = SHELL_COPY[lang];
+interface AppProps {
+  initialBundle: LocaleBundle;
+  initialAntdLocale: AntdLocale;
+}
+
+function App({ initialBundle, initialAntdLocale }: AppProps) {
+  const [lang, setLang] = useState<LocaleCode>(initialLocale);
+  const [bundle, setBundle] = useState<LocaleBundle>(initialBundle);
+  const [antdLocale, setAntdLocale] = useState<AntdLocale>(initialAntdLocale);
+  const reqIdRef = useRef(0);
+
+  const meta = getLocaleMeta(lang);
+  const { ui: messages, shell } = bundle;
+
+  const applyLocale = useCallback(async (nextLang: LocaleCode, updateHistory: boolean) => {
+    const reqId = ++reqIdRef.current;
+    const [nextBundle, nextAntd] = await Promise.all([
+      loadLocaleBundle(nextLang),
+      loadAntdLocale(nextLang),
+    ]);
+    if (reqId !== reqIdRef.current) return;
+
+    setLang(nextLang);
+    setBundle(nextBundle);
+    setAntdLocale(nextAntd);
+    savePreferredLocale(nextLang);
+
+    if (updateHistory) {
+      const targetUrl = buildLocalePath(basePath, nextLang);
+      if (location.pathname !== targetUrl) {
+        history.pushState(null, "", targetUrl);
+      }
+    }
+  }, []);
+
   useEffect(() => {
-    document.documentElement.lang = lang;
-    document.title = h.pageTitle;
-  }, [lang, h.pageTitle]);
+    const onPopState = () => {
+      const { locale } = parseLocaleFromPath(location.pathname);
+      void applyLocale(locale, false);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [applyLocale]);
+
+  useEffect(() => {
+    document.documentElement.lang = meta.htmlLang;
+    document.documentElement.dir = meta.dir;
+    document.title = shell.pageTitle;
+
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) descEl.setAttribute("content", shell.metaDescription);
+
+    const canonicalEl = document.querySelector('link[rel="canonical"]');
+    if (canonicalEl) {
+      const siteOrigin = __SITE_URL__.replace(/\/+$/, "");
+      const suffix = meta.default ? "/" : `/${meta.code}/`;
+      canonicalEl.setAttribute("href", `${siteOrigin}${suffix}`);
+    }
+  }, [meta, shell.pageTitle, shell.metaDescription]);
+
+  const menuItems: MenuProps["items"] = useMemo(
+    () =>
+      LOCALES.map((item) => {
+        const href = buildLocalePath(basePath, item.code);
+        return {
+          key: item.code,
+          label: (
+            <a
+              className="rp-lang-item-link"
+              href={href}
+              hrefLang={item.hreflang}
+              lang={item.htmlLang}
+              dir={item.dir}
+              onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                if (item.code !== lang) {
+                  void applyLocale(item.code, true);
+                }
+              }}
+            >
+              <span>{item.nativeName}</span>
+              <span className="rp-lang-code">{item.hreflang}</span>
+            </a>
+          ),
+        };
+      }),
+    [lang, applyLocale],
+  );
 
   return (
-    <ConfigProvider theme={opticalTheme}>
-      <div className="rp">
+    <ConfigProvider theme={opticalTheme} locale={antdLocale} direction={meta.dir}>
+      <div className="rp" dir={meta.dir}>
         <header className="rp-top">
           <div className="rp-brand">
             <BrandEmblem />
@@ -106,25 +174,34 @@ function App() {
           <div className="rp-top-right">
             <span className="rp-trust-pill">
               <i aria-hidden="true" />
-              {h.trust}
+              {shell.trust}
             </span>
-            <span className="rp-lang">
-              <Segmented
+            <Dropdown
+              trigger={["click"]}
+              placement={meta.dir === "rtl" ? "bottomLeft" : "bottomRight"}
+              menu={{
+                className: "rp-lang-menu",
+                selectable: true,
+                selectedKeys: [lang],
+                items: menuItems,
+              }}
+            >
+              <Button
                 size="small"
-                value={lang}
-                onChange={(v) => setLang(v as "zh" | "en")}
-                options={[
-                  { label: "中", value: "zh" },
-                  { label: "EN", value: "en" },
-                ]}
-              />
-            </span>
+                className="rp-lang-btn"
+                icon={<GlobalOutlined />}
+                aria-label={shell.langSwitcherAria}
+              >
+                <span>{meta.nativeName}</span>
+                <DownOutlined className="rp-lang-caret" />
+              </Button>
+            </Dropdown>
             <a
               className="rp-gh-link"
               href={__REPO_URL__}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={h.githubAria}
+              aria-label={shell.githubAria}
             >
               <GithubOutlined />
             </a>
@@ -133,8 +210,8 @@ function App() {
 
         <main>
           <section className="rp-intro">
-            <h1 className="rp-h1">{h.h1}</h1>
-            <p className="rp-lede">{h.lede}</p>
+            <h1 className="rp-h1">{shell.h1}</h1>
+            <p className="rp-lede">{shell.lede}</p>
           </section>
 
           <section className="rp-panelwrap">
@@ -142,17 +219,20 @@ function App() {
           </section>
 
           <section className="rp-tools">
-            <h2 className="rp-tools-head">{h.toolsTitle}</h2>
+            <h2 className="rp-tools-head">{shell.toolsTitle}</h2>
             <div className="rp-tools-grid">
-              {TOOLS.map((tool) => (
-                <a className="rp-tool" href={tool.href} target="_blank" rel="noopener noreferrer" key={tool.href}>
-                  <span className="rp-tool-name">
-                    {tool.name[lang]}
-                    <span className="rp-tool-arrow" aria-hidden="true">↗</span>
-                  </span>
-                  <span className="rp-tool-desc">{tool.desc[lang]}</span>
-                </a>
-              ))}
+              {TOOLS.map((tool) => {
+                const copy = shell.tools[tool.id];
+                return (
+                  <a className="rp-tool" href={tool.href} target="_blank" rel="noopener noreferrer" key={tool.href}>
+                    <span className="rp-tool-name">
+                      {copy.name}
+                      <span className="rp-tool-arrow" aria-hidden="true">↗</span>
+                    </span>
+                    <span className="rp-tool-desc">{copy.desc}</span>
+                  </a>
+                );
+              })}
             </div>
           </section>
         </main>
@@ -203,12 +283,20 @@ async function selfTest() {
   }
 }
 
+async function mountApp() {
+  const [initialBundle, initialAntdLocale] = await Promise.all([
+    loadLocaleBundle(initialLocale),
+    loadAntdLocale(initialLocale),
+  ]);
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <App initialBundle={initialBundle} initialAntdLocale={initialAntdLocale} />
+    </StrictMode>,
+  );
+}
+
 if (new URLSearchParams(location.search).has("selftest")) {
   void selfTest();
 } else {
-  createRoot(document.getElementById("root")!).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  );
+  void mountApp();
 }
