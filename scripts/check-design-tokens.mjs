@@ -17,7 +17,7 @@ const cssSrc = readFileSync(fileURLToPath(new URL("sandbox/design.css", root)), 
 
 // Other pages that re-declare the palette. Only colour-valued custom properties
 // are compared, so a card may keep its own shadow geometry.
-const SHELLS = ["docs/og-card.html"];
+const SHELLS = ["docs/og-card.html", "docs/og-card-en.html"];
 
 /** antd token (or `Component.token`) → the CSS custom property holding its value. */
 const PAIRED = {

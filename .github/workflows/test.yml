@@ -33,3 +33,10 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+      - name: Build multilingual static pages
+        run: |
+          npm run build:pages
+          for f in index.html zh/index.html ar/index.html sitemap.xml robots.txt edgeone.json favicon.ico favicon.svg apple-touch-icon.png og-image.png og-image-en.png; do
+            test -f "sandbox-dist/$f" || { echo "::error::sandbox-dist/$f missing"; exit 1; }
+          done

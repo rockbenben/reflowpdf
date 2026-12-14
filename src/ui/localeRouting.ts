@@ -1,4 +1,5 @@
 import type { Locale as AntdLocale } from "antd/es/locale";
+import enUS from "antd/es/locale/en_US";
 import manifest from "./locale-manifest.json";
 import { enBundle, zhBundle, type LocaleBundle } from "./messages.js";
 
@@ -130,8 +131,7 @@ const BUNDLE_LOADERS: Record<LocaleCode, () => Promise<LocaleBundle>> = {
   bn: () => import("../locales/bn.json").then((m) => m.default),
 };
 
-const ANTD_LOCALE_LOADERS: Record<LocaleCode, () => Promise<{ default: AntdLocale }>> = {
-  en: () => import("antd/es/locale/en_US"),
+const ANTD_LOCALE_LOADERS: Record<Exclude<LocaleCode, "en">, () => Promise<{ default: AntdLocale }>> = {
   zh: () => import("antd/es/locale/zh_CN"),
   "zh-hant": () => import("antd/es/locale/zh_TW"),
   ja: () => import("antd/es/locale/ja_JP"),
@@ -157,7 +157,9 @@ export async function loadLocaleBundle(locale: LocaleCode): Promise<LocaleBundle
 }
 
 export async function loadAntdLocale(locale: LocaleCode): Promise<AntdLocale> {
-  const loader = ANTD_LOCALE_LOADERS[locale] ?? ANTD_LOCALE_LOADERS[DEFAULT_LOCALE];
+  if (locale === "en") return enUS;
+  const loader = ANTD_LOCALE_LOADERS[locale];
+  if (!loader) return enUS;
   const mod = await loader();
   return mod.default;
 }

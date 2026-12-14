@@ -20,7 +20,12 @@ const SITE_URL = (process.env.SITE_URL || "https://pdf.newzone.top").replace(/\/
 const REPO_URL = process.env.GITHUB_REPOSITORY
   ? `https://github.com/${process.env.GITHUB_REPOSITORY}`
   : "https://github.com/rockbenben/reflowpdf";
-const OG_IMAGE = `${SITE_URL}/og-image.png`;
+const OG_IMAGE_ZH = `${SITE_URL}/og-image.png`;
+const OG_IMAGE_EN = `${SITE_URL}/og-image-en.png`;
+
+function ogImageFor(meta) {
+  return meta.code === "zh" || meta.code === "zh-hant" ? OG_IMAGE_ZH : OG_IMAGE_EN;
+}
 
 function escapeHtml(str) {
   return String(str)
@@ -89,6 +94,7 @@ function renderHtml(meta, bundle, allLocales, viteAssets) {
   const { ui, shell } = bundle;
   const assetPrefix = meta.default ? "./" : "../";
   const canonical = canonicalOf(meta);
+  const ogImage = ogImageFor(meta);
   const rewrittenAssets = rewriteAssetPrefix(viteAssets, assetPrefix);
 
   const hreflangLinks = allLocales
@@ -149,7 +155,9 @@ function renderHtml(meta, bundle, allLocales, viteAssets) {
     <meta name="description" content="${escapeHtml(shell.metaDescription)}" />
     <link rel="canonical" href="${escapeHtml(canonical)}" />
 ${hreflangLinks}
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><text x=%221%22 y=%2214%22 font-size=%2214%22>📱</text></svg>" />
+    <link rel="icon" href="${escapeHtml(assetPrefix)}favicon.ico" sizes="any" />
+    <link rel="icon" href="${escapeHtml(assetPrefix)}favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="${escapeHtml(assetPrefix)}apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ReflowPDF" />
     <meta property="og:locale" content="${escapeHtml(meta.ogLocale)}" />
@@ -157,14 +165,14 @@ ${ogAlternates}
     <meta property="og:title" content="${escapeHtml(shell.pageTitle)}" />
     <meta property="og:description" content="${escapeHtml(shell.metaDescription)}" />
     <meta property="og:url" content="${escapeHtml(canonical)}" />
-    <meta property="og:image" content="${escapeHtml(OG_IMAGE)}" />
+    <meta property="og:image" content="${escapeHtml(ogImage)}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="${escapeHtml(shell.ogImageAlt)}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHtml(shell.pageTitle)}" />
     <meta name="twitter:description" content="${escapeHtml(shell.metaDescription)}" />
-    <meta name="twitter:image" content="${escapeHtml(OG_IMAGE)}" />
+    <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
     <meta name="twitter:image:alt" content="${escapeHtml(shell.ogImageAlt)}" />
     <script type="application/ld+json">
 ${safeJsonLd(jsonLd)}
@@ -258,10 +266,17 @@ async function main() {
   );
   await copyFile(path.join(ROOT, "edgeone.json"), path.join(DIST_DIR, "edgeone.json"));
   await copyFile(path.join(ROOT, "docs", "og-image.png"), path.join(DIST_DIR, "og-image.png"));
+  await copyFile(path.join(ROOT, "docs", "og-image-en.png"), path.join(DIST_DIR, "og-image-en.png"));
+  await copyFile(path.join(ROOT, "sandbox", "static", "favicon.ico"), path.join(DIST_DIR, "favicon.ico"));
+  await copyFile(path.join(ROOT, "sandbox", "static", "favicon.svg"), path.join(DIST_DIR, "favicon.svg"));
+  await copyFile(
+    path.join(ROOT, "sandbox", "static", "apple-touch-icon.png"),
+    path.join(DIST_DIR, "apple-touch-icon.png"),
+  );
   await writeFile(path.join(DIST_DIR, ".nojekyll"), "", "utf8");
 
   console.log(
-    `Generated ${manifest.length} localized HTML pages, sitemap.xml, robots.txt, edgeone.json, og-image.png, and .nojekyll in sandbox-dist/`,
+    `Generated ${manifest.length} localized HTML pages, sitemap.xml, robots.txt, edgeone.json, og-image(-en).png, favicons, and .nojekyll in sandbox-dist/`,
   );
 }
 

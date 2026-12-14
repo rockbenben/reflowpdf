@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ReflowPDF social card (EN)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <!--
+      ReflowPDF English social card — 1200×630, rendered with the html-shot skill:
+        node <html-shot>/render.mjs docs/og-card-en.html docs/og-image-en.png --palette
+    -->
+    <style>
+      :root {
+        --bg: #f5f7fa;
+        --panel: #ffffff;
+        --graphite: #111820;
+        --graphite-2: #475460;
+        --muted: #5f6b76;
+        --line: #dce3ea;
+        --lens: #1664c0;
+        --reticle: #c8372d;
+        --disp: "Space Grotesk", "Inter", system-ui, sans-serif;
+        --body: "Inter", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body {
+        width: 1200px; height: 630px; position: relative; overflow: hidden;
+        background: var(--bg); color: var(--graphite); font-family: var(--body);
+        padding: 78px 72px 40px;
+        display: flex; flex-direction: column; justify-content: space-between;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* instrument ruler, same motif as the site header */
+      .ruler { position: absolute; left: 0; right: 0; top: 0; height: 22px; border-bottom: 1px solid var(--line); }
+      .ruler::after {
+        content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
+        background-image: linear-gradient(90deg, var(--line) 1px, transparent 1px);
+        background-size: 40px 100%;
+      }
+
+      .stage { display: flex; align-items: center; gap: 60px; flex: 1; }
+
+      /* ---- left: what it is ---- */
+      .say { width: 620px; flex: none; }
+      .brand { font-family: var(--disp); font-weight: 700; font-size: 92px; letter-spacing: -0.02em; line-height: 1; }
+      .bar { width: 64px; height: 6px; background: var(--lens); border-radius: 3px; margin: 20px 0 26px; }
+      .h1 { font-family: var(--disp); font-weight: 600; font-size: 56px; line-height: 1.18; letter-spacing: -0.02em; }
+      .h1 .hl { color: var(--lens); }
+      .sub { font-size: 34px; line-height: 1.3; color: var(--graphite-2); margin-top: 24px; white-space: nowrap; }
+
+      /* ---- right: the mechanism, shown ---- */
+      .bench { width: 388px; flex: none; }
+      .page {
+        position: relative; background: var(--panel); border: 1px solid var(--line);
+        border-radius: 14px; padding: 24px; height: 268px; overflow: hidden;
+      }
+      /* Dense source columns. Texture on purpose — at feed size it must read as
+         "small print", and it carries no message, so it is allowed below the
+         40px floor. */
+      .specimen {
+        font-size: 13.5px; line-height: 1.58; color: var(--muted); letter-spacing: 0.1px;
+        height: 220px; column-count: 2; column-gap: 16px;
+      }
+      /* Centred over the gutter — that seam between two columns is exactly what
+         the lens is reading, so it sits on it instead of hiding it. */
+      .loupe {
+        position: absolute; left: 104px; top: 52px; width: 180px; height: 180px;
+        border-radius: 50%; border: 3px solid var(--graphite); background: var(--panel);
+        box-shadow: 0 0 0 8px rgba(20, 26, 30, 0.05), 0 22px 40px -18px rgba(20, 26, 30, 0.5);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .loupe span {
+        font-family: var(--disp); font-weight: 700; font-size: 52px; line-height: 1.04;
+        color: var(--lens); text-align: center; white-space: nowrap;
+      }
+      .loupe span i { display: block; font-style: normal; font-size: 40px; color: var(--graphite); }
+      .loupe::after {
+        content: ""; position: absolute; right: -14px; bottom: -14px; width: 46px; height: 9px;
+        background: var(--graphite); border-radius: 5px; transform: rotate(45deg);
+      }
+      .formula {
+        margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--line);
+        font-family: var(--mono); font-size: 36px; color: var(--graphite-2);
+        display: flex; align-items: baseline; gap: 10px; white-space: nowrap;
+      }
+      .formula b { font-weight: 500; color: var(--graphite); }
+      .formula em { font-style: normal; color: var(--reticle); }
+
+      .foot {
+        display: flex; justify-content: space-between; align-items: baseline;
+        font-family: var(--mono); font-size: 40px; color: var(--muted);
+      }
+      .foot .tag { color: var(--graphite-2); }
+    </style>
+  </head>
+  <body>
+    <div class="ruler"></div>
+
+    <div class="stage">
+      <div class="say">
+        <div class="brand">ReflowPDF</div>
+        <div class="bar"></div>
+        <div class="h1">Refocus tiny columns for <span class="hl">mobile</span>.</div>
+        <div class="sub">Local in browser · Never uploaded</div>
+      </div>
+
+      <div class="bench">
+        <div class="page">
+          <div class="specimen">
+            Native zoom is bounded by geometry: when a block scales to fit phone width, magnification depends on how narrow it started. Half-column text roughly doubles, while full-width prose barely grows. Enlarge each column cleanly onto its own page or reflow plain text into one readable track while keeping figures and tables intact.
+          </div>
+          <div class="loupe"><span>2×<i>size</i></span></div>
+        </div>
+        <div class="formula"><b>size</b> ≈ <em>screen</em> ÷ <em>col</em></div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>pdf.newzone.top</span>
+    </div>
+  </body>
+</html>
