@@ -23,7 +23,18 @@ const MIN_ITEMS_FOR_TEXT_LAYER = 20;
 export async function extractDocText(pdfBytes: Uint8Array): Promise<DocText> {
   // getDocument() returns a PDFDocumentLoadingTask; the loaded PDFDocumentProxy
   // itself has no destroy() — cleanup goes through the task (per pdf.js API).
-  // standardFontDataUrl intentionally unset here; wired at the worker/bundler layer (see plan Task 7).
+  //
+  // `standardFontDataUrl` is deliberately left unset. This path only reads text
+  // geometry; it never rasterises glyphs. pdf.js reports the standard-14 advance
+  // widths from its own built-in metrics, so a PDF whose fonts are neither
+  // embedded nor given a /Widths array still yields exact box widths (Helvetica
+  // "Hello" at 12pt → 27.336pt). The standard font *program* only supplies
+  // glyph outlines, which nothing here draws. It would also be inert in the
+  // browser: pdf.js defaults `useSystemFonts` to true, and then it never fetches
+  // the standard font data at all. segmentPdf.test.ts pins the invariant, so a
+  // pdf.js upgrade that breaks it fails the build instead of skewing the column
+  // geometry segment.ts splits pages on.
+  //
   // pdf.js detaches (transfers) the ArrayBuffer it is given, which would zero-length
   // whatever the caller passed in — so hand it a private copy; never assume ownership
   // of a caller-supplied buffer. Use the Uint8Array constructor (not .slice()): if the
