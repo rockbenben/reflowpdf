@@ -1,25 +1,40 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ColumnSplitEditor, DEFAULT_SPLIT_CONFIG } from "./ColumnSplitEditor.js";
+import { PdfToMobile } from "./PdfToMobile.js";
 import { en } from "./messages.js";
 
 const { getTextContent } = vi.hoisted(() => ({ getTextContent: vi.fn() }));
 vi.mock("pdfjs-dist/legacy/build/pdf.worker.mjs", () => ({}));
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
-  Util: { transform: (_: number[], m: number[]) => m },
+  Util: {
+    transform: ([s]: number[], [a, b, c, d, x, y]: number[]) =>
+      [s * a, -s * b, s * c, -s * d, x * s, (800 - y) * s],
+  },
   getDocument: () => ({
     destroy: async () => {},
     promise: Promise.resolve({
       numPages: 2,
       getPage: async () => ({
-        getViewport: () => ({ width: 600, height: 800 }),
+        getViewport: () => ({ width: 1200, height: 1600, transform: [2, 0, 0, -2, 0, 1600] }),
         render: () => ({ promise: Promise.resolve() }),
         getTextContent,
       }),
     }),
   }),
 }));
+
+const twoColumns = {
+  items: [20, 320, 20, 320].map((x, i) => ({
+    str: "text", width: 250, height: 12, transform: [12, 0, 0, 12, x, 50 + i * 20],
+  })),
+};
+
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as CanvasRenderingContext2D);
+});
 
 afterEach(() => {
   cleanup();
@@ -29,8 +44,6 @@ afterEach(() => {
 });
 
 it.each(["page", "file", "cuts", "unchanged"])("checks detection freshness after %s", async (change) => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as CanvasRenderingContext2D);
   let resolve!: (content: unknown) => void;
   getTextContent.mockReturnValue(new Promise((done) => { resolve = done; }));
   const file = () => Object.assign(new File([], "paper.pdf"), { arrayBuffer: async () => new ArrayBuffer(0) });
@@ -43,10 +56,45 @@ it.each(["page", "file", "cuts", "unchanged"])("checks detection freshness after
   if (change === "file") rerender(<ColumnSplitEditor {...props} file={file()} />);
   if (change === "cuts") rerender(<ColumnSplitEditor {...props}
     value={{ ...props.value, colCuts: [0, 0.2, 0.7, 1] }} />);
-  await act(async () => resolve({
-    items: [20, 320, 20, 320].map((x, i) => ({
-      str: "text", width: 250, height: 12, transform: [1, 0, 0, 1, x, 50 + i * 20],
-    })),
-  }));
+  await act(async () => resolve(twoColumns));
   expect(onChange).toHaveBeenCalledTimes(change === "unchanged" ? 1 : 0);
+  if (change === "unchanged") {
+    // UserUnit 2: include all text plus the detector's six viewport units of padding.
+    const { colCuts, rowCuts } = onChange.mock.calls[0][0];
+    expect(colCuts[2]).toBeCloseTo((570 * 2 + 6) / 1200, 5);
+    expect(rowCuts[0]).toBeCloseTo(((800 - 110 - 12) * 2 - 6) / 1600, 5);
+  }
+});
+
+it.each(["before", "during", "after"])("keeps cuts and downloaded PDF consistent when detection finishes %s export", async (timing) => {
+  vi.stubGlobal("URL", { createObjectURL: () => "blob:result", revokeObjectURL: vi.fn() });
+  const pdf = new TextEncoder().encode("%PDF-1");
+  const file = Object.assign(new File([pdf], "paper.pdf", { type: "application/pdf" }), {
+    arrayBuffer: async () => pdf.slice().buffer,
+  });
+  let detect!: (content: unknown) => void;
+  getTextContent.mockReturnValue(new Promise((done) => { detect = done; }));
+  const finishDetection = () => act(async () => detect(twoColumns));
+  let finishExport!: (bytes: Uint8Array) => void;
+  const convert = vi.fn().mockReturnValue(new Promise((done) => { finishExport = done; }));
+  render(<PdfToMobile convert={convert} messages={en} />);
+  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  fireEvent.click(screen.getByText(en.layoutSplit));
+  fireEvent.click(await screen.findByText(en.splitAutoDetect));
+  await waitFor(() => expect(getTextContent).toHaveBeenCalledOnce());
+  if (timing === "before") await finishDetection();
+  fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
+  await waitFor(() => expect(convert).toHaveBeenCalledOnce());
+  if (timing === "during") await finishDetection();
+  await act(async () => finishExport(pdf));
+  await screen.findByTestId("download-btn");
+  if (timing === "after") await finishDetection();
+  const options = convert.mock.calls[0][1];
+  expect(options.signal.aborted).toBe(false);
+  expect(options.split.columns).toBe(timing === "before" ? 2 : 3);
+  const cuts = Array.from(document.querySelectorAll<HTMLElement>(".rp-cut-v"), (el) =>
+    parseFloat(el.style.left) / 100,
+  );
+  expect(cuts).toEqual(options.split.colCuts.map((x: number) => expect.closeTo(x, 6)));
+  expect(screen.getByTestId("download-btn")).toBeTruthy();
 });

@@ -542,6 +542,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                   <ColumnSplitEditor
                     file={file}
                     value={splitConfig}
+                    converting={phase === "busy"}
                     onChange={(next) => changeSetting(() => setSplitConfig(next))}
                     messages={messages}
                   />

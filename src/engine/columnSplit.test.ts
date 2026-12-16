@@ -187,6 +187,36 @@ describe("splitPdfColumns", () => {
     expect(action.lookup(name("D"), PDFArray).get(0)).toEqual(out.getPage(6).ref);
   });
 
+  it.each([
+    { rotation: 0, rtl: false, overlapPt: 0 },
+    { rotation: 0, rtl: true, overlapPt: 12 },
+    { rotation: 90, rtl: false, overlapPt: 0 },
+    { rotation: 180, rtl: false, overlapPt: 0 },
+    { rotation: 270, rtl: true, overlapPt: 0 },
+  ])("assigns destinations on cuts to the visual right/bottom tile %o", async (opts) => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([600, 800]);
+    page.setRotation(degrees(opts.rotation));
+    const dest = (u: number, v: number) => {
+      const [x, y] = computeTileBox(page.getCropBox(), opts.rotation, u, u, v, v);
+      return [page.ref, "XYZ", x, y, null];
+    };
+    doc.catalog.set(PDFName.of("Dests"), doc.context.obj({
+      column: dest(0.5, 0.25), row: dest(0.25, 0.5), both: dest(0.5, 0.5),
+      before: dest(0.499, 0.499), after: dest(0.501, 0.501),
+    }));
+    const result = await PDFDocument.load(await splitPdfColumns(await doc.save(), {
+      columns: 2, rows: 2, rtl: opts.rtl, overlapPt: opts.overlapPt,
+    }));
+    const dests = result.catalog.lookup(PDFName.of("Dests"), PDFDict);
+    const left = opts.rtl ? 2 : 0;
+    const right = opts.rtl ? 0 : 2;
+    const expected = { column: right, row: left + 1, both: right + 1, before: left, after: right + 1 };
+    for (const [key, index] of Object.entries(expected)) {
+      expect(dests.lookup(PDFName.of(key), PDFArray).get(0), key).toEqual(result.getPage(index).ref);
+    }
+  });
+
   it("filters link annotations (Annots) to the tile containing each annotation's center", async () => {
     const doc = await PDFDocument.create();
     const page = doc.addPage([900, 600]);

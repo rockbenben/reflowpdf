@@ -244,6 +244,7 @@ export function detectColumnCuts(
 interface Tile {
   ref: PDFRef;
   box: [number, number, number, number];
+  rotation: number;
 }
 
 // Links, outlines and named destinations all use the same explicit destination
@@ -291,17 +292,22 @@ function remapDestinations(doc: PDFDocument, byPage: Map<PDFRef, Tile[]>) {
       default:
         return; // Whole-page destinations keep the first tile in reading order.
     }
-    // A null coordinate leaves that axis unconstrained. For trimmed margins
-    // choose the nearest tile, breaking ties in output reading order.
+    // Use the unexpanded grid. On a shared edge prefer the tile starting
+    // there (visual left/top), regardless of rotation or output order.
+    // Null coordinates leave that axis unconstrained.
     let best = Infinity;
-    for (const { ref, box: [left, bottom, right, top] } of tiles) {
+    let bestStarts = -1;
+    for (const { ref, box: [left, bottom, right, top], rotation } of tiles) {
       const dx = x === undefined ? 0 : Math.max(left - x, 0, x - right);
       const dy = y === undefined ? 0 : Math.max(bottom - y, 0, y - top);
       const distance = dx * dx + dy * dy;
-      if (distance < best) {
+      const startX = rotation === 180 || rotation === 270 ? right : left;
+      const startY = rotation === 90 || rotation === 180 ? bottom : top;
+      const starts = Number(x === startX) + Number(y === startY);
+      if (distance < best || (distance === best && starts > bestStarts)) {
         obj.set(0, ref);
         best = distance;
-        if (best === 0) break;
+        bestStarts = starts;
       }
     }
   }
@@ -358,7 +364,7 @@ export async function splitPdfColumns(
     const sideH = rot % 180 ? box.width : box.height;
     const colOrder = buildColumnOrder(nCols, { rtl, oddLastColFirst, pageNum1: n + 1 });
 
-    const tiles: Array<[number, number, number, number]> = [];
+    const tiles: Array<{ crop: Tile["box"]; core: Tile["box"] }> = [];
     for (const i of colOrder) {
       for (let j = 0; j < nRows; j++) {
         const u0 = sideW > 0 ? Math.max(0, colCuts[i] - (i > 0 ? ov / 2 / sideW : 0)) : colCuts[i];
@@ -371,19 +377,22 @@ export async function splitPdfColumns(
           sideH > 0
             ? Math.min(1, rowCuts[j + 1] + (j < nRows - 1 ? ov / 2 / sideH : 0))
             : rowCuts[j + 1];
-        tiles.push(computeTileBox(box, rot, u0, u1, v0, v1));
+        const crop = computeTileBox(box, rot, u0, u1, v0, v1);
+        const core = ov
+          ? computeTileBox(box, rot, colCuts[i], colCuts[i + 1], rowCuts[j], rowCuts[j + 1])
+          : crop;
+        tiles.push({ crop, core });
       }
     }
 
     const annots = node.Annots();
     const output: Tile[] = [];
     byPage.set(page.ref, output);
-    for (let k = 0; k < tiles.length; k++) {
-      const t = tiles[k];
+    for (const [k, { crop: t, core }] of tiles.entries()) {
       const leaf = node.clone(ctx);
       const ref = k === 0 ? page.ref : ctx.register(leaf);
       if (k === 0) ctx.assign(ref, leaf);
-      output.push({ ref, box: t });
+      output.push({ ref, box: core, rotation: rot });
       leaf.set(PDFName.of("MediaBox"), ctx.obj(t));
       leaf.set(PDFName.of("CropBox"), ctx.obj(t));
       for (const b of ["TrimBox", "BleedBox", "ArtBox"]) leaf.delete(PDFName.of(b));

@@ -32,6 +32,7 @@ export const DEFAULT_SPLIT_CONFIG: ColumnSplitConfig = {
 export interface ColumnSplitEditorProps {
   file: File | null;
   value: ColumnSplitConfig;
+  converting?: boolean;
   onChange: (next: ColumnSplitConfig) => void;
   messages: Messages;
 }
@@ -73,7 +74,7 @@ interface PdfDocLike {
   getPage(pageNumber: number): Promise<PdfPageLike>;
 }
 
-export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSplitEditorProps) {
+export function ColumnSplitEditor({ file, value, onChange, messages, converting = false }: ColumnSplitEditorProps) {
   const { direction } = useContext(ConfigProvider.ConfigContext);
   const isRtl = direction === "rtl";
   const [numPages, setNumPages] = useState(0);
@@ -92,10 +93,10 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
   useLayoutEffect(() => {
     setDetectNotice(null);
     return () => {
-      // Invalidate pending text extraction before the next preview or edit commits.
+      // Starting an export freezes its cuts, even if extraction finishes after download is ready.
       detectionId.current++;
     };
-  }, [file, pageNo, value]);
+  }, [file, pageNo, value, converting]);
 
   const skipError = useMemo(() => {
     try {
@@ -231,13 +232,23 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
           continue;
         }
         const tx = util.transform(vp.transform, it.transform);
-        const x0 = tx[4];
-        const baselineY = tx[5];
+        // The text dimensions are in PDF user space. Normalize the original
+        // text axes, keeping the viewport's UserUnit, rotation and Y flip.
+        const [a, b, c, d] = it.transform;
+        const axisX = Math.hypot(a, b);
+        const axisY = Math.hypot(c, d);
+        if (!axisX || !axisY) continue;
+        const w = it.width / axisX;
+        const h = it.height / axisY;
+        const wx = tx[0] * w;
+        const wy = tx[1] * w;
+        const hx = tx[2] * h;
+        const hy = tx[3] * h;
         items.push({
-          x0,
-          y0: baselineY - it.height,
-          x1: x0 + it.width,
-          y1: baselineY,
+          x0: tx[4] + Math.min(0, wx) + Math.min(0, hx),
+          y0: tx[5] + Math.min(0, wy) + Math.min(0, hy),
+          x1: tx[4] + Math.max(0, wx) + Math.max(0, hx),
+          y1: tx[5] + Math.max(0, wy) + Math.max(0, hy),
           str: it.str,
         });
       }
@@ -379,7 +390,7 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
                 </Button>
               </Space>
               <Space size="small" wrap>
-                <Button size="small" icon={<AimOutlined />} onClick={handleAutoDetect}>
+                <Button size="small" icon={<AimOutlined />} disabled={converting} onClick={handleAutoDetect}>
                   {messages.splitAutoDetect}
                 </Button>
                 <Button
