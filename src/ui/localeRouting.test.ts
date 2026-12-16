@@ -5,6 +5,7 @@ import {
   LOCALES,
   buildLocalePath,
   buildSiblingToolUrl,
+  loadAntdLocale,
   parseLocaleFromPath,
   resolveLocale,
 } from "./localeRouting.js";
@@ -33,6 +34,11 @@ function extractPlaceholders(text: string): string[] {
 }
 
 describe("resolveLocale", () => {
+  it("normalizes whitespace and separators without accepting unrelated prefixes", () => {
+    expect(resolveLocale([" zho ", " ZH_HK_u_nu_hanidec "])).toBe("zh-hant");
+    expect(resolveLocale([" IN_id "])).toBe("id");
+  });
+
   it("maps Chinese regional and script variants to Simplified or Traditional", () => {
     expect(resolveLocale(["zh-TW"])).toBe("zh-hant");
     expect(resolveLocale(["zh-HK"])).toBe("zh-hant");
@@ -115,6 +121,19 @@ describe("formatMessage", () => {
 });
 
 describe("19 locale bundles", () => {
+  it("loads the matching Ant Design locale for each language", async () => {
+    for (const meta of LOCALES) {
+      const pack = await loadAntdLocale(meta.code);
+      expect(pack.locale, meta.code).toBe(meta.code === "bn" ? "bn-bd" : meta.htmlLang.toLowerCase());
+    }
+  });
+
+  it("keeps regional metadata aligned with web-tools", () => {
+    expect(LOCALES.find(({ code }) => code === "ar")).toMatchObject({
+      ogLocale: "ar_SA", dir: "rtl", antdLocale: "ar_EG",
+    });
+  });
+
   const localesDir = path.resolve(process.cwd(), "src/locales");
   const enJson = JSON.parse(readFileSync(path.join(localesDir, "en.json"), "utf8"));
   const enFlat = flattenStrings(enJson);

@@ -1,6 +1,7 @@
 import type { Locale as AntdLocale } from "antd/es/locale";
 import enUS from "antd/es/locale/en_US";
 import manifest from "./locale-manifest.json";
+import { resolveLanguage } from "./resolveLanguage.js";
 import { enBundle, zhBundle, type LocaleBundle } from "./messages.js";
 
 export type LocaleCode =
@@ -37,7 +38,7 @@ export interface LocaleMeta {
 
 export const LOCALES: readonly LocaleMeta[] = manifest as readonly LocaleMeta[];
 export const DEFAULT_LOCALE: LocaleCode = "en";
-export const LOCALE_STORAGE_KEY = "ui-locale";
+export { LOCALE_STORAGE_KEY } from "./resolveLanguage.js";
 
 export const LOCALE_MAP: Record<LocaleCode, LocaleMeta> = Object.fromEntries(
   LOCALES.map((item) => [item.code, item]),
@@ -51,28 +52,14 @@ export function getLocaleMeta(code: LocaleCode): LocaleMeta {
   return LOCALE_MAP[code] ?? LOCALE_MAP[DEFAULT_LOCALE];
 }
 
-const TRADITIONAL_CHINESE_TAGS = new Set(["zh-tw", "zh-hk", "zh-mo", "zh-hant"]);
+const LOCALE_CODES = LOCALES.map(({ code }) => code);
 
 /**
  * Resolve the best supported locale from a prioritized list of BCP 47 language tags.
  * Falls back to DEFAULT_LOCALE ("en") when none match.
  */
 export function resolveLocale(candidates: readonly string[]): LocaleCode {
-  for (const raw of candidates) {
-    const tag = raw.trim().toLowerCase().replace(/_/g, "-");
-    if (!tag) continue;
-
-    if (isSupportedLocale(tag)) return tag;
-    if (TRADITIONAL_CHINESE_TAGS.has(tag) || tag.startsWith("zh-hant-")) return "zh-hant";
-    if (tag === "zh-cn" || tag === "zh-sg" || tag === "zh-hans" || tag.startsWith("zh-hans-")) {
-      return "zh";
-    }
-    if (tag === "in" || tag.startsWith("in-")) return "id";
-
-    const primary = tag.split("-")[0];
-    if (primary && isSupportedLocale(primary)) return primary;
-  }
-  return DEFAULT_LOCALE;
+  return resolveLanguage(candidates, LOCALE_CODES, DEFAULT_LOCALE);
 }
 
 /**

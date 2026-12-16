@@ -39,7 +39,7 @@ export interface LanguageSelectorProps {
   currentLocale: LocaleCode;
   basePath: string;
   labels: LanguageSelectorLabels;
-  onSelect: (code: LocaleCode) => void;
+  onSelect: (code: LocaleCode, href: string) => void;
 }
 
 /**
@@ -54,6 +54,7 @@ export function LanguageSelector({
 }: LanguageSelectorProps) {
   const isMobile = useSyncExternalStore(subscribeMobileQuery, getIsMobileSnapshot, () => false);
   const [open, setOpen] = useState(false);
+  const [urlSuffix, setUrlSuffix] = useState("");
   const [query, setQuery] = useState("");
 
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -123,7 +124,7 @@ export function LanguageSelector({
       <div className="rp-lang-scroll">
         <div className="rp-lang-grid">
           {filteredLocales.map((item) => {
-            const href = buildLocalePath(basePath, item.code);
+            const href = buildLocalePath(basePath, item.code) + urlSuffix;
             const isCurrent = item.code === currentLocale;
             return (
               <Button
@@ -140,7 +141,7 @@ export function LanguageSelector({
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
                   closeMenu();
-                  if (!isCurrent) onSelect(item.code);
+                  if (!isCurrent) onSelect(item.code, href);
                 }}
               >
                 <span className="rp-lang-option-text">
@@ -176,7 +177,11 @@ export function LanguageSelector({
           aria-label={`${currentMeta.nativeName} · ${labels.selectLanguage}`}
           aria-haspopup="dialog"
           aria-expanded={open}
-          onClick={() => (open ? closeMenu() : setOpen(true))}
+          onClick={() => {
+            if (open) return closeMenu();
+            setUrlSuffix(window.location.search + window.location.hash);
+            setOpen(true);
+          }}
         >
           <span className="rp-lang-label">{currentMeta.nativeName}</span>
           <DownOutlined className="rp-lang-caret" aria-hidden="true" />

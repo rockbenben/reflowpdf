@@ -8,7 +8,6 @@ import { PdfToMobile } from "../src/ui/PdfToMobile.js";
 import { type LocaleBundle } from "../src/ui/messages.js";
 import {
   LOCALE_STORAGE_KEY,
-  buildLocalePath,
   buildSiblingToolUrl,
   getLocaleMeta,
   loadAntdLocale,
@@ -85,7 +84,7 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
   const meta = getLocaleMeta(lang);
   const { ui: messages, shell } = bundle;
 
-  const applyLocale = useCallback(async (nextLang: LocaleCode, updateHistory: boolean) => {
+  const applyLocale = useCallback(async (nextLang: LocaleCode, targetUrl?: string) => {
     const reqId = ++reqIdRef.current;
     const [nextBundle, nextAntd] = await Promise.all([
       loadLocaleBundle(nextLang),
@@ -98,18 +97,15 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
     setAntdLocale(nextAntd);
     savePreferredLocale(nextLang);
 
-    if (updateHistory) {
-      const targetUrl = buildLocalePath(basePath, nextLang);
-      if (location.pathname !== targetUrl) {
-        history.pushState(null, "", `${targetUrl}${location.search}${location.hash}`);
-      }
+    if (targetUrl && targetUrl !== location.pathname + location.search + location.hash) {
+      history.pushState(null, "", targetUrl);
     }
   }, []);
 
   useEffect(() => {
     const onPopState = () => {
       const { locale } = parseLocaleFromPath(location.pathname);
-      void applyLocale(locale, false);
+      void applyLocale(locale);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -151,7 +147,7 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
                 searchLanguage: shell.langSearchPlaceholder,
                 noMatch: shell.langNoMatch,
               }}
-              onSelect={(code) => void applyLocale(code, true)}
+              onSelect={applyLocale}
             />
             <a
               className="rp-gh-link"

@@ -36,9 +36,26 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  history.replaceState(null, "", "/");
 });
 
 describe("LanguageSelector", () => {
+  it("refreshes native links on open and preserves the same URL on selection", () => {
+    const onSelect = vi.fn();
+    render(<LanguageSelector currentLocale="ar" basePath="/pdf/" labels={LABELS} onSelect={onSelect} />);
+    const trigger = screen.getByRole("button", { name: /Select language/ });
+    for (const suffix of ["?file=a%2Fb&x=1#page=2", "#page=3"]) {
+      history.replaceState(null, "", "/pdf/ar/" + suffix);
+      fireEvent.click(trigger);
+      const link = document.querySelector<HTMLAnchorElement>('a[lang="zh-TW"]')!;
+      expect(link.getAttribute("href")).toBe("/pdf/zh-hant/" + suffix);
+      expect(link.hreflang).toBe("zh-Hant");
+      expect(document.querySelector('a[lang="ar"] .rp-lang-option-name')?.getAttribute("dir")).toBe("rtl");
+      fireEvent.click(link);
+      expect(onSelect).toHaveBeenLastCalledWith("zh-hant", link.getAttribute("href"));
+    }
+  });
+
   it("renders trigger and opens desktop panel with all 19 semantic locale links", () => {
     render(
       <LanguageSelector
@@ -141,7 +158,7 @@ describe("LanguageSelector", () => {
     fireEvent.click(jaLink);
 
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith("ja");
+    expect(onSelect).toHaveBeenCalledWith("ja", "/ja/");
     expect(screen.queryByRole("dialog", { name: "Select language" })).toBeNull();
 
     // Reopen -> query is cleared so all 19 locales show
@@ -200,6 +217,7 @@ describe("LanguageSelector", () => {
 
   it("opens a bottom Drawer on mobile viewports without auto-focusing the search input", async () => {
     mobileMatches = true;
+    history.replaceState(null, "", "/zh/?debug#top");
     render(
       <LanguageSelector
         currentLocale="zh"
@@ -219,6 +237,7 @@ describe("LanguageSelector", () => {
       const drawer = document.querySelector(".rp-lang-drawer");
       expect(drawer).toBeTruthy();
       expect(drawer?.querySelectorAll("a.rp-lang-option")).toHaveLength(LOCALES.length);
+      expect(drawer?.querySelector('a[lang="en"]')?.getAttribute("href")).toBe("/en/?debug#top");
     });
   });
 });

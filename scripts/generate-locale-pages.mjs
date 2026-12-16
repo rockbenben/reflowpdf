@@ -10,6 +10,7 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { LOCALE_STORAGE_KEY, resolveLanguage } from "../src/ui/resolveLanguage.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST_DIR = path.join(ROOT, "sandbox-dist");
@@ -87,7 +88,7 @@ function rewriteAssetPrefix(tags, assetPrefix) {
   );
 }
 
-function renderHtml(meta, bundle, allLocales, defaultMeta, viteAssets) {
+export function renderHtml(meta, bundle, allLocales, defaultMeta, viteAssets) {
   const { ui, shell } = bundle;
   const assetPrefix = "../";
   const canonical = canonicalOf(meta);
@@ -212,9 +213,20 @@ ${modes.map(([name, desc]) => `            <li><strong>${escapeHtml(name)}</stro
 `;
 }
 
-function renderRootRedirectHtml(defaultMeta, defaultBundle, allLocales) {
+export function renderRootRedirectHtml(defaultMeta, defaultBundle, allLocales) {
   const codes = allLocales.map((item) => item.code);
-  const redirectScript = `(function(){try{var L=${JSON.stringify(codes)},D=${JSON.stringify(defaultMeta.code)},p=null;try{var s=localStorage.getItem("ui-locale");if(s&&L.indexOf(s)>=0)p=s;}catch(e){}if(!p){var n=navigator.languages||[navigator.language||""];for(var i=0;i<n.length&&!p;i++){var t=String(n[i]||"").toLowerCase().replace(/_/g,"-");if(t.indexOf("zh")===0){var h=/(^|-)(tw|hk|mo|hant)(-|$)/.test(t)?"zh-hant":"zh";if(L.indexOf(h)>=0)p=h;}else if(t==="in"||t.indexOf("in-")===0){if(L.indexOf("id")>=0)p="id";}else{var b=t.split("-")[0];if(L.indexOf(b)>=0)p=b;}}}var target=p||D;var base=location.pathname.replace(/index\\.html?$/i,"");if(!/\\/$/.test(base))base+="/";location.replace(base+target+"/"+location.search+location.hash);}catch(e){}})();`;
+  const redirectScript = `(function () {
+      const supported = ${JSON.stringify(codes)};
+      let saved;
+      try {
+        saved = localStorage.getItem(${JSON.stringify(LOCALE_STORAGE_KEY)});
+      } catch {} // Restricted storage still permits browser language detection.
+      const languages = navigator.languages?.length ? navigator.languages : [navigator.language || ""];
+      const target = supported.includes(saved) ? saved :
+        (${resolveLanguage})(languages, supported, ${JSON.stringify(defaultMeta.code)});
+      const base = location.pathname.replace(/index\\.html?$/i, "").replace(/\\/?$/, "/");
+      location.replace(base + target + "/" + location.search + location.hash);
+    })();`;
 
   const navLinks = allLocales
     .map(
@@ -252,7 +264,7 @@ function renderRootRedirectHtml(defaultMeta, defaultBundle, allLocales) {
 `;
 }
 
-function renderSitemap(allLocales, defaultMeta) {
+export function renderSitemap(allLocales, defaultMeta) {
   const defaultUrl = canonicalOf(defaultMeta);
   const urlBlocks = allLocales
     .map((item) => {
@@ -323,7 +335,4 @@ async function main() {
   );
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
