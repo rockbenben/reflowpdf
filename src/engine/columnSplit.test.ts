@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { PDFArray, PDFDict, PDFDocument, PDFName, degrees } from "pdf-lib";
 import {
   evenCuts,
@@ -214,6 +215,60 @@ describe("splitPdfColumns", () => {
     const expected = { column: right, row: left + 1, both: right + 1, before: left, after: right + 1 };
     for (const [key, index] of Object.entries(expected)) {
       expect(dests.lookup(PDFName.of(key), PDFArray).get(0), key).toEqual(result.getPage(index).ref);
+    }
+  });
+
+  it.each([
+    { rotation: 0, rtl: false },
+    { rotation: 90, rtl: true },
+  ])("resolves decimal cuts without moving adjacent destinations %o", async ({ rotation, rtl }) => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([800, 800]);
+    page.setRotation(degrees(rotation));
+    // Independent coordinates expose the rounding error in 0.55 * 800.
+    const dest = (x: number, y: number) => [page.ref, "XYZ", x, y, null];
+    const destinations = rotation === 0
+      ? { before: dest(439.99, 360.01), cut: dest(440, 360), after: dest(440.01, 359.99) }
+      : { before: dest(439.99, 439.99), cut: dest(440, 440), after: dest(440.01, 440.01) };
+    doc.catalog.set(PDFName.of("Dests"), doc.context.obj(destinations));
+    const data = await splitPdfColumns(await doc.save(), {
+      colCuts: [0, 0.55, 1], rowCuts: [0, 0.55, 1], rtl,
+    });
+    const task = getDocument({ data });
+    try {
+      const pdf = await task.promise;
+      const expected = rtl ? { before: 2, after: 1, cut: 1 } : { before: 0, after: 3, cut: 3 };
+      for (const [key, index] of Object.entries(expected)) {
+        const target = await pdf.getDestination(key);
+        expect(await pdf.getPageIndex(target![0]), key).toBe(index);
+      }
+    } finally {
+      await task.destroy();
+    }
+  });
+
+  it("keeps physical overlap constant on both axes across mixed page units", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([800, 600]);
+    const scaled = doc.addPage([800, 600]);
+    scaled.node.set(PDFName.of("UserUnit"), doc.context.obj(2));
+    const rotated = doc.addPage([800, 600]);
+    rotated.node.set(PDFName.of("UserUnit"), doc.context.obj(1.5));
+    rotated.setRotation(degrees(90));
+    const data = await splitPdfColumns(await doc.save(), { columns: 2, rows: 2, overlapPt: 12 });
+    const task = getDocument({ data });
+    try {
+      const pdf = await task.promise;
+      const viewport = async (n: number) => (await pdf.getPage(n)).getViewport({ scale: 1 });
+      for (const [first, width, height] of [[1, 800, 600], [5, 1600, 1200], [9, 900, 1200]]) {
+        const topLeft = await viewport(first);
+        const bottomLeft = await viewport(first + 1);
+        const topRight = await viewport(first + 2);
+        expect(topLeft.width + topRight.width - width).toBeCloseTo(12, 8);
+        expect(topLeft.height + bottomLeft.height - height).toBeCloseTo(12, 8);
+      }
+    } finally {
+      await task.destroy();
     }
   });
 

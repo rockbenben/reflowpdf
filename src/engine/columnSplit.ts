@@ -245,6 +245,7 @@ interface Tile {
   ref: PDFRef;
   box: [number, number, number, number];
   rotation: number;
+  tolerance: number;
 }
 
 // Links, outlines and named destinations all use the same explicit destination
@@ -297,13 +298,16 @@ function remapDestinations(doc: PDFDocument, byPage: Map<PDFRef, Tile[]>) {
     // Null coordinates leave that axis unconstrained.
     let best = Infinity;
     let bestStarts = -1;
-    for (const { ref, box: [left, bottom, right, top], rotation } of tiles) {
+    for (const { ref, box: [left, bottom, right, top], rotation, tolerance } of tiles) {
       const dx = x === undefined ? 0 : Math.max(left - x, 0, x - right);
       const dy = y === undefined ? 0 : Math.max(bottom - y, 0, y - top);
-      const distance = dx * dx + dy * dy;
+      // Treat roundoff at a shared edge as zero on both sides before resolving ties.
+      const distance = (dx <= tolerance ? 0 : dx * dx) + (dy <= tolerance ? 0 : dy * dy);
       const startX = rotation === 180 || rotation === 270 ? right : left;
       const startY = rotation === 90 || rotation === 180 ? bottom : top;
-      const starts = Number(x === startX) + Number(y === startY);
+      const starts =
+        Number(x !== undefined && Math.abs(x - startX) <= tolerance) +
+        Number(y !== undefined && Math.abs(y - startY) <= tolerance);
       if (distance < best || (distance === best && starts > bestStarts)) {
         obj.set(0, ref);
         best = distance;
@@ -326,7 +330,7 @@ export async function splitPdfColumns(
   const rowCuts = sanitizeCuts(opts.rowCuts, opts.rows ?? 1);
   const nCols = colCuts.length - 1;
   const nRows = rowCuts.length - 1;
-  const ov = Math.min(72, Math.max(0, Number.isFinite(opts.overlapPt) ? opts.overlapPt! : 0));
+  const overlapPt = Math.min(72, Math.max(0, Number.isFinite(opts.overlapPt) ? opts.overlapPt! : 0));
   const skip = parsePageRanges(opts.skipPages ?? "");
   const rtl = Boolean(opts.rtl);
   const oddLastColFirst = Boolean(opts.oddLastColFirst);
@@ -359,6 +363,13 @@ export async function splitPdfColumns(
     }
 
     const box = page.getCropBox();
+    // Allow a few rounding steps when mapping normalized cuts to page coordinates.
+    const tolerance =
+      8 * Number.EPSILON * Math.max(1, Math.abs(box.x), Math.abs(box.y), box.width, box.height);
+    // Each page can use a different number of physical points per user-space unit.
+    const unit = node.lookup(PDFName.of("UserUnit"));
+    const userUnit = unit instanceof PDFNumber ? unit.asNumber() : 1;
+    const ov = Number.isFinite(userUnit) && userUnit > 0 ? overlapPt / userUnit : overlapPt;
     const rot = ((page.getRotation().angle % 360) + 360) % 360;
     const sideW = rot % 180 ? box.height : box.width;
     const sideH = rot % 180 ? box.width : box.height;
@@ -392,7 +403,7 @@ export async function splitPdfColumns(
       const leaf = node.clone(ctx);
       const ref = k === 0 ? page.ref : ctx.register(leaf);
       if (k === 0) ctx.assign(ref, leaf);
-      output.push({ ref, box: core, rotation: rot });
+      output.push({ ref, box: core, rotation: rot, tolerance });
       leaf.set(PDFName.of("MediaBox"), ctx.obj(t));
       leaf.set(PDFName.of("CropBox"), ctx.obj(t));
       for (const b of ["TrimBox", "BleedBox", "ArtBox"]) leaf.delete(PDFName.of(b));
