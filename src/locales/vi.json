@@ -8,7 +8,7 @@
     "htmlSmall": "Nhỏ gọn",
     "htmlBalanced": "Cân bằng",
     "htmlSharp": "Rõ nét",
-    "htmlSettings": "Cài đặt HTML",
+    "htmlSettings": "Xuất dưới dạng HTML…",
     "htmlPages": "Số trang",
     "htmlFormats": "AVIF cho tệp nhỏ, WebP cho tốc độ, JPEG cho khả năng tương thích.",
     "htmlZipHint": "ZIP tránh việc Base64 làm tăng kích thước ảnh khoảng 33%.",

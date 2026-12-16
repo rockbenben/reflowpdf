@@ -8,7 +8,7 @@
     "htmlSmall": "Küçük",
     "htmlBalanced": "Dengeli",
     "htmlSharp": "Daha net",
-    "htmlSettings": "HTML ayarları",
+    "htmlSettings": "HTML olarak dışa aktar…",
     "htmlPages": "Sayfa sayısı",
     "htmlFormats": "Küçük boyut için AVIF, hız için WebP, uyumluluk için JPEG.",
     "htmlZipHint": "ZIP, Base64 nedeniyle görsel boyutunun yaklaşık %33 artmasını önler.",

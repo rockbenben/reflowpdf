@@ -8,7 +8,7 @@
     "htmlSmall": "軽量",
     "htmlBalanced": "標準",
     "htmlSharp": "高画質",
-    "htmlSettings": "HTML 出力設定",
+    "htmlSettings": "HTML として書き出す…",
     "htmlPages": "ページ数",
     "htmlFormats": "容量重視なら AVIF、速度なら WebP、互換性なら JPEG。",
     "htmlZipHint": "ZIP なら Base64 による画像サイズの約 33% の増加を防げます。",

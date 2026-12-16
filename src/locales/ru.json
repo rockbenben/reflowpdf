@@ -8,7 +8,7 @@
     "htmlSmall": "Компактно",
     "htmlBalanced": "Баланс",
     "htmlSharp": "Чётче",
-    "htmlSettings": "Настройки HTML",
+    "htmlSettings": "Экспорт в HTML…",
     "htmlPages": "Страниц",
     "htmlFormats": "AVIF для малого размера, WebP для скорости, JPEG для совместимости.",
     "htmlZipHint": "ZIP позволяет избежать увеличения размера изображений на 33% из-за Base64.",

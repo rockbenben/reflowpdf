@@ -8,7 +8,7 @@
     "htmlSmall": "Ringkas",
     "htmlBalanced": "Seimbang",
     "htmlSharp": "Lebih tajam",
-    "htmlSettings": "Pengaturan HTML",
+    "htmlSettings": "Ekspor sebagai HTML…",
     "htmlPages": "Halaman",
     "htmlFormats": "AVIF untuk ukuran kecil, WebP untuk kecepatan, JPEG untuk kompatibilitas.",
     "htmlZipHint": "ZIP menghindari penambahan ukuran gambar sekitar 33% akibat Base64.",

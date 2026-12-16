@@ -8,7 +8,7 @@
     "htmlSmall": "작게",
     "htmlBalanced": "균형",
     "htmlSharp": "선명하게",
-    "htmlSettings": "HTML 내보내기 설정",
+    "htmlSettings": "HTML로 내보내기…",
     "htmlPages": "페이지 수",
     "htmlFormats": "용량은 AVIF, 속도는 WebP, 호환성은 JPEG가 유리합니다.",
     "htmlZipHint": "ZIP은 Base64로 인한 약 33%의 이미지 용량 증가를 방지합니다.",

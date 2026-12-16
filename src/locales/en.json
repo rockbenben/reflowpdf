@@ -8,7 +8,7 @@
     "htmlSmall": "Smaller",
     "htmlBalanced": "Balanced",
     "htmlSharp": "Sharper",
-    "htmlSettings": "HTML settings",
+    "htmlSettings": "Export as HTML…",
     "htmlPages": "Pages",
     "htmlFormats": "AVIF for size, WebP for speed, JPEG for compatibility.",
     "htmlZipHint": "ZIP avoids the ~33% that Base64 adds to image size.",

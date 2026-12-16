@@ -8,7 +8,7 @@
     "htmlSmall": "較小檔案",
     "htmlBalanced": "均衡",
     "htmlSharp": "更清晰",
-    "htmlSettings": "HTML 匯出設定",
+    "htmlSettings": "匯出為 HTML…",
     "htmlPages": "頁數",
     "htmlFormats": "AVIF 檔案小，WebP 轉換快，JPEG 相容性高。",
     "htmlZipHint": "ZIP 可避免 Base64 編碼增加約 33% 的圖片大小。",

@@ -53,7 +53,7 @@ Your browser remembers the last tool, layout and export options locally. Changin
 
 Choose **PDF to HTML** for an offline, continuously scrolling reader. The defaults are AVIF, 1200 px wide and quality 50. You can also choose WebP or JPEG and adjust the width and quality. Enable **Contents** to turn internal PDF bookmarks into page links.
 
-After splitting or reflowing, open **HTML settings** to review the generated PDF’s export options before starting. Choose Smaller (40), Balanced (50), Sharper (65), or set a custom value. Quality scales differ across formats. The result compares the exported size with the PDF used for conversion.
+After splitting or reflowing, select **Export as HTML…** to review the generated PDF’s export options before starting. Choose Smaller (40), Balanced (50), Sharper (65), or set a custom value. Quality scales differ across formats. The result compares the exported size with the PDF used for conversion.
 
 - **Single HTML file** embeds the images for easy sharing and preview.
 - **ZIP** contains `index.html` and `images/`. Extract the archive and open `index.html`, or host both together. This avoids Base64 overhead for longer documents.

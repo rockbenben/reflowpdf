@@ -8,7 +8,7 @@
     "htmlSmall": "Compatto",
     "htmlBalanced": "Bilanciato",
     "htmlSharp": "Più nitido",
-    "htmlSettings": "Opzioni HTML",
+    "htmlSettings": "Esporta come HTML…",
     "htmlPages": "Pagine",
     "htmlFormats": "AVIF per dimensioni ridotte, WebP per velocità, JPEG per compatibilità.",
     "htmlZipHint": "Lo ZIP evita l’aumento di circa il 33% delle dimensioni delle immagini in Base64.",
