@@ -43,6 +43,20 @@ afterEach(() => {
   getTextContent.mockReset();
 });
 
+it("compares odd and even output positions before selecting a PDF", () => {
+  const props = { file: null, messages: en, onChange: vi.fn() };
+  const { container, rerender } = render(<ColumnSplitEditor {...props} value={DEFAULT_SPLIT_CONFIG} />);
+  const firstColumns = () => Array.from(container.querySelectorAll<HTMLElement>(".rp-split-schematic-sheet"),
+    sheet => parseFloat(sheet.querySelector<HTMLElement>(".rp-schematic-tile")!.style.left));
+  expect(firstColumns()).toEqual([0]);
+
+  const folded = { ...DEFAULT_SPLIT_CONFIG, oddLastColFirst: true };
+  rerender(<ColumnSplitEditor {...props} value={folded} />);
+  expect(firstColumns()).toEqual([expect.closeTo(100 * 2 / 3), 0]);
+  rerender(<ColumnSplitEditor {...props} value={{ ...folded, rtl: true }} />);
+  expect(firstColumns()).toEqual([0, expect.closeTo(100 * 2 / 3)]);
+});
+
 it.each(["page", "file", "cuts", "unchanged"])("checks detection freshness after %s", async (change) => {
   let resolve!: (content: unknown) => void;
   getTextContent.mockReturnValue(new Promise((done) => { resolve = done; }));

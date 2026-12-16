@@ -38,7 +38,7 @@
     "descHybrid": "Per-page split: two-column regions stay as magnified vector, full-width regions (title/abstract) become big text. Best for pages that mix a full-width heading with a two-column body; a purely single-column page falls back to Reflow. Born-digital PDFs only; scans fall back to Magnify.",
     "descPreserve": "One page each, the whole page scaled to phone width — vector + color, most faithful, but text stays small. Best for a faithful on-phone preview.",
     "descReflow": "Reflows text into one big-text column — biggest and most readable, but rasterizes, drops color and produces larger files; it breaks the layout and can garble complex tables or two-column text. Plain prose only.",
-    "descSplit": "Lossless vector split: choose columns/rows and drag cut lines to fit uneven columns or trim margins — keeps selectable text, colors, links and bookmarks. Ideal for 3/4-column PDFs and tri-fold brochures.",
+    "descSplit": "Split columns or folded pages while preserving text, links and bookmarks. Adjust the layout for individual pages as needed.",
     "layoutComplexNote": "Note: this tool magnifies rather than re-typesetting — wide tables/equations aren't rebuilt into a mobile layout — and your file is never uploaded.",
     "noticeNoTextLayer": "No text layer (likely a scan) — there is nothing to re-flow, so it was processed as ‘Magnify’.",
     "advanced": "Advanced options",
@@ -115,7 +115,7 @@
     "splitPreset3": "3 cols",
     "splitPreset4": "4 cols",
     "splitPreset2x2": "2×2",
-    "splitEmptyHint": "Choose a PDF to drag cut lines directly on your actual pages",
+    "splitEmptyHint": "Numbers show the output order. Choose a PDF to adjust the red cut lines.",
     "splitSkippedBanner": "Skipped — kept as original",
     "autoEngineNote": "The local engine downloads only on your first Auto reflow run and stays cached."
   },

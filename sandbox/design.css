@@ -936,6 +936,7 @@ body {
 }
 
 .rp-split-editor {
+  container-type: inline-size;
   padding-top: 2px;
 }
 
@@ -943,6 +944,71 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* Keep the setup controls alongside the paper until the full PDF viewer takes over. */
+.rp-split-stack[data-schematic="true"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rp-split-stack[data-schematic="true"] > * {
+  grid-column: 1 / -1;
+}
+
+@container (min-width: 660px) {
+  .rp-split-stack[data-schematic="true"] {
+    grid-template-columns: minmax(280px, 38%) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+
+  .rp-split-stack[data-schematic="true"] > .rp-split-bar {
+    grid-column: 1;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 16px;
+  }
+
+  .rp-split-stack[data-schematic="true"] > .rp-split-schematic-wrap {
+    grid-column: 2;
+  }
+}
+
+.rp-split-stack[data-schematic="true"] .rp-split-preset-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rp-split-stack[data-schematic="true"] .rp-split-presets,
+.rp-split-stack[data-schematic="true"] .rp-split-controls,
+.rp-split-stack[data-schematic="true"] .rp-split-controls .ant-input-number {
+  width: 100%;
+}
+
+.rp-split-stack[data-schematic="true"] .rp-split-controls .rp-split-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.rp-split-stack[data-schematic="true"] .rp-split-bar {
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.rp-split-stack[data-schematic="true"] .rp-split-preset-btns .ant-btn {
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  padding: 6px;
+}
+
+.rp-split-bar .ant-typography {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--graphite-2);
 }
 
 .rp-split-bar {
@@ -988,8 +1054,12 @@ body {
   gap: 4px;
 }
 
-.rp-split-field .ant-input-number {
+.rp-split-controls .ant-input-number {
   width: 86px;
+}
+
+.rp-split-adv-fields .ant-input-number {
+  width: 100%;
 }
 
 .rp-split-adv-fields {
@@ -1008,8 +1078,15 @@ body {
 .rp-split-toggles {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 20px;
+  gap: 12px 20px;
+}
+
+.rp-split-toggle {
+  flex: 1 1 210px;
+  display: flex;
+  gap: 10px;
   align-items: center;
+  cursor: pointer;
 }
 
 .rp-split-stage-wrap {
@@ -1209,33 +1286,70 @@ body {
   border: 1px solid var(--panel);
 }
 
-.rp-tile-badge-sm {
-  font-size: 10px;
-  padding: 3px 5px;
-  transform: translate(4px, 4px);
-}
-
 .rp-split-schematic-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 18px 16px;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 12px;
   border-radius: 12px;
-  background: var(--surface-subtle);
-  border: 1px dashed var(--line);
+  background: radial-gradient(var(--line) 0.9px, transparent 1px) center / 12px 12px var(--bg);
+  border: 1px solid var(--line-2);
   text-align: center;
+}
+
+.rp-schematic-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
+  width: min(100%, 460px);
+  gap: 16px;
+  font-size: 13px;
+  color: var(--graphite-2);
+}
+
+.rp-schematic-pair .rp-split-schematic-sheet {
+  margin: 0 auto 8px;
 }
 
 .rp-split-schematic-sheet {
   position: relative;
-  width: 180px;
-  height: 120px;
-  border-radius: 8px;
+  width: min(100%, 228px);
+  aspect-ratio: 1.65;
+  border-radius: 5px;
   background: var(--panel);
-  border: 1.5px solid var(--line);
-  box-shadow: 0 4px 12px rgba(17, 24, 32, 0.06);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-workbench);
   overflow: hidden;
+}
+
+.rp-schematic-tile {
+  position: absolute;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.rp-schematic-tile::before {
+  content: "";
+  position: absolute;
+  inset: 12% 14%;
+  background: repeating-linear-gradient(var(--line) 0 3px, transparent 3px 8px);
+  clip-path: polygon(0 0, 65% 0, 65% 7px, 100% 7px, 100% 90%, 75% 90%, 75% 100%, 0 100%);
+}
+
+.rp-schematic-tile b {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(26px, 90cqw, 90cqh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--lens);
+  color: var(--panel);
+  box-shadow: 0 0 0 3px var(--panel);
+  font: 600 min(13px, 34cqw, 55cqh) / 1 var(--mono);
 }
 
 .rp-schematic-line-v {

@@ -564,11 +564,9 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
               ),
               children: (
                 <div className="rp-tab-body">
-                  <div className="rp-mode-detail">
-                    <Typography.Paragraph className="rp-desc" type="secondary">
-                      {t("descSplit")}
-                    </Typography.Paragraph>
-                  </div>
+                  <Typography.Paragraph className="rp-desc" type="secondary">
+                    {t("descSplit")}
+                  </Typography.Paragraph>
                   <ColumnSplitEditor
                     file={file}
                     value={splitConfig}
