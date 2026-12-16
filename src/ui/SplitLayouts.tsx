@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dropdown, Input, Typography } from "antd";
+import { Button, Input, Typography } from "antd";
 import { CloseOutlined, PlusOutlined } from "@ant-design/icons";
 import { parsePageRanges, type SplitLayout, type SplitRule } from "../engine/columnSplit.js";
 import type { Messages } from "./messages.js";
@@ -31,7 +31,12 @@ export function SplitLayouts({ rules, resolve, active, layout, total, messages: 
 
   function add(scope: SplitRule["scope"]) {
     const pages = range?.trim().replaceAll("，", ",");
-    const rule = { scope, pages: scope === "range" ? pages : undefined, layout };
+    // A new even layout must not inherit a custom odd-page order, or vice versa.
+    const rule = {
+      scope,
+      pages: scope === "range" ? pages : undefined,
+      layout: scope === "range" && active ? active.layout : layout,
+    };
     let target = scope === "even" ? 2 : 1;
     if (scope === "range") {
       try {
@@ -56,7 +61,7 @@ export function SplitLayouts({ rules, resolve, active, layout, total, messages: 
     <div className="rp-layouts">
       <div className="rp-layout-list">
         {[undefined, ...rules].map((rule, i) => {
-          const label = rule ? rule.pages || labels[rule.scope] : m.splitDefault;
+          const label = rule ? rule.pages || labels[rule.scope] : rules.length ? m.splitDefault : m.splitAll;
           return (
             <span className="rp-layout-choice" key={i} data-active={rule === active}>
               <button
@@ -79,26 +84,18 @@ export function SplitLayouts({ rules, resolve, active, layout, total, messages: 
             </span>
           );
         })}
-        <Dropdown
-          trigger={["click"]}
-          menu={{
-            items: (["odd", "even", "range"] as const).map((scope) => ({
-              key: scope,
-              label: labels[scope],
-              disabled: scope !== "range" && !available.has(scope === "odd" ? 1 : 0),
-            })),
-            onClick: ({ key }) => {
-              if (key === "range") {
-                setError(false);
-                setRange("");
-              } else add(key as "odd" | "even");
-            },
-          }}
-        >
-          <Button type="link" icon={<PlusOutlined />}>
-            {m.splitAddLayout}
-          </Button>
-        </Dropdown>
+        {(["odd", "even"] as const).map((scope) =>
+          !rules.some(rule => rule.scope === scope) && (
+            <Button key={scope} icon={<PlusOutlined />} disabled={!available.has(scope === "odd" ? 1 : 0)}
+              onClick={() => add(scope)}>
+              {labels[scope]}
+            </Button>
+          )
+        )}
+        <Button type="link" icon={<PlusOutlined />} aria-expanded={range !== null}
+          onClick={() => { setError(false); setRange(range === null ? "" : null); }}>
+          {m.splitRange}
+        </Button>
       </div>
       {range !== null && (
         <>

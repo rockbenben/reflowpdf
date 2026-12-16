@@ -393,7 +393,7 @@ export function ColumnSplitEditor({
             resolve={resolve}
             rules={rules}
             active={active}
-            layout={active?.layout ?? base}
+            layout={base}
             total={numPages}
             messages={messages}
             go={setPageNo}

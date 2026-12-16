@@ -77,14 +77,19 @@ const LAYOUT_OPTIONS: Array<{
   { value: "reflow", titleKey: "layoutReflow", tagKey: "modeTagReflow", diagram: "reflow" },
 ];
 
-/** Bytes → "12.3 MB", for the engine download counter. */
-const fmtMB = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
+/** Bytes → "12.3 MiB", for the engine download counter. */
+const fmtMiB = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MiB`;
 
-/** Bytes → "273 KB" or "2.4 MB", for file & output size badges. */
+function formatDelta(input: number, output: number) {
+  const change = Math.round(((output - input) / input) * 1000) / 10;
+  return (change > 0 ? "+" : "") + change.toFixed(1) + "%";
+}
+
+/** Bytes → "273 KiB" or "2.4 MiB", for file & output size badges. */
 const fmtFileSize = (n: number) =>
   n >= 1024 * 1024
-    ? `${(n / 1024 / 1024).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(n / 1024))} KB`;
+    ? fmtMiB(n)
+    : `${Math.max(1, Math.round(n / 1024))} KiB`;
 
 /**
  * Does the file carry a PDF header? The spec allows "%PDF-" anywhere in the
@@ -112,7 +117,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const [errorKey, setErrorKey] = useState<
     "errEncrypted" | "errGeneric" | "errNoFile" | "errTooLarge" | "errNotPdf" | "errEngine" | null
   >(null);
-  const [result, setResult] = useState<{ url: string; blob: Blob; name: string } | null>(null);
+  const [result, setResult] = useState<{ url: string; blob: Blob; name: string; pages?: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [toolTab, setToolTab] = useState<"auto" | "split" | "html">("auto");
@@ -228,10 +233,9 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     }
   };
 
-  const onConvert = useCallback(async (generated?: File) => {
-    // The result shortcut starts immediately, before React renders the HTML tab.
-    const source = generated ?? file;
-    const toHtml = !!generated || toolTab === "html";
+  const onConvert = useCallback(async () => {
+    const source = file;
+    const toHtml = toolTab === "html";
     if (!source) {
       setErrorKey("errNoFile");
       setPhase("error");
@@ -286,10 +290,14 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
         },
       };
       const base = source.name.replace(/\.pdf$/i, "");
+      let pages: number | undefined;
       const blob = toHtml
         ? await (await import("../engine/pdfToHtml.js")).pdfToHtml(
             input, html, base, t("htmlToc"), ac.signal,
-            (page, total) => opts.onProgress?.({ page, total }),
+            (page, total) => {
+              pages = total;
+              opts.onProgress?.({ page, total });
+            },
           )
         : new Blob([await convertFn(input, opts) as BlobPart], { type: "application/pdf" });
       ac.signal.throwIfAborted();
@@ -302,7 +310,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       // Re-converting (e.g. after tweaking a layout option) replaces the result;
       // revoke the previous blob URL so it doesn't leak.
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
-      setResult({ url, blob, name });
+      setResult({ url, blob, name, pages });
       setPhase("done");
     } catch (e) {
       if (abortRef.current !== ac) return;
@@ -339,10 +347,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           ? t("engineReadyFromCache")
           : engine.total > engine.loaded
             ? formatMessage(t("loadingEngineProgress"), {
-                loaded: fmtMB(engine.loaded),
-                total: fmtMB(engine.total),
+                loaded: fmtMiB(engine.loaded),
+                total: fmtMiB(engine.total),
               })
-            : formatMessage(t("loadingEngineLoaded"), { loaded: fmtMB(engine.loaded) });
+            : formatMessage(t("loadingEngineLoaded"), { loaded: fmtMiB(engine.loaded) });
 
   return (
     <Card variant="borderless" className="rp-converter">
@@ -624,8 +632,16 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                 <div>
                   <div className="rp-result-title">{t("resultTitle")}</div>
                   <div className="rp-result-sub" dir="ltr">
-                    {result.name} · {fmtFileSize(result.blob.size)}
+                    {result.name}{toolTab !== "html" && ` · ${fmtFileSize(result.blob.size)}`}
                   </div>
+                  {toolTab === "html" && file && (
+                    <div className="rp-result-sub">
+                      <bdi dir="ltr">PDF {fmtFileSize(file.size)} → {htmlFormat} {fmtFileSize(result.blob.size)}
+                        {file.size > 0 && ` (${formatDelta(file.size, result.blob.size)})`}
+                      </bdi>
+                      {result.pages && ` · ${t("htmlPages")} ${result.pages}`}
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="rp-result-actions">
@@ -645,10 +661,9 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                       reset();
                       setHtmlSource(pdf);
                       setToolTab("html");
-                      void onConvert(pdf);
                     }}
                   >
-                    {formatMessage(t("htmlExport"), { format: html.zip ? "HTML (ZIP)" : "HTML" })}
+                    {t("htmlSettings")}
                   </Button>
                 )}
                 <div data-testid="download-btn">

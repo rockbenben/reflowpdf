@@ -45,14 +45,18 @@ ReflowPDF fixes "the PDF text is too small on my phone, I keep pinch-zooming" �
 
 > 🔒 Privacy: conversion runs in the browser via WebAssembly; your PDF is **never uploaded**.
 
+For tri-fold brochures, choose **3 cols** and keep **All pages** set to left to right. Select **+ Odd pages → Custom** and move C before A. Odd pages now read C → A → B, while even pages retain A → B → C. You can also add a separate even-page layout or a page range.
+
 ## PDF to HTML
 
 Choose **PDF to HTML** for an offline, continuously scrolling reader. The defaults are AVIF, 1200 px wide and quality 50. You can also choose WebP or JPEG and adjust the width and quality. Enable **Contents** to turn internal PDF bookmarks into page links.
 
+After splitting or reflowing, open **HTML settings** to review the generated PDF’s export options before starting. Choose Smaller (40), Balanced (50), Sharper (65), or set a custom value. Quality scales differ across formats. The result compares the exported size with the PDF used for conversion.
+
 - **Single HTML file** embeds the images for easy sharing and preview.
 - **ZIP** contains `index.html` and `images/`. Extract the archive and open `index.html`, or host both together. This avoids Base64 overhead for longer documents.
 
-The browser loads the selected encoder on demand and converts one page at a time. Images preserve the layout but make the body text unsearchable and unselectable. AVIF takes longer to encode. Text-heavy PDFs may grow in size.
+The browser loads the selected encoder on demand and uses up to two AVIF workers on capable desktops. Images preserve the layout but make the body text unsearchable and unselectable. AVIF takes longer to encode. Text-heavy PDFs may grow in size. See the [AVIF measurements](docs/avif-benchmark.md) for the preset tradeoffs.
 
 Thanks to [mrfragger](https://github.com/rockbenben/reflowpdf/issues/2#issuecomment-7765463444) for suggesting AVIF web export.
 

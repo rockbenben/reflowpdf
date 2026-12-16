@@ -71,8 +71,8 @@ it("keeps a custom reading order local to the odd-page layout", async () => {
   const props = { file, messages: en, onChange: vi.fn() };
   const { rerender } = render(<ColumnSplitEditor {...props} value={DEFAULT_SPLIT_CONFIG} />);
   const update = () => rerender(<ColumnSplitEditor {...props} value={props.onChange.mock.lastCall![0]} />);
-  fireEvent.click(await screen.findByText(en.splitAddLayout));
-  fireEvent.click(await screen.findByText(en.splitOdd));
+  expect(await screen.findByText(en.splitAll)).toBeTruthy();
+  fireEvent.click(screen.getByText(en.splitOdd));
   update();
   fireEvent.click(screen.getByText(en.splitCustom));
   update();
@@ -84,7 +84,9 @@ it("keeps a custom reading order local to the odd-page layout", async () => {
   expect(next.columnOrder).toEqual([]);
   expect(next.rules[0].layout.columnOrder).toEqual([2, 0, 1]);
   expect(document.querySelector(".rp-tile-badge")?.textContent).toContain("C");
-  fireEvent.click(screen.getByText(en.splitNext));
+  fireEvent.click(screen.getByText(en.splitEven));
+  update();
+  expect(props.onChange.mock.lastCall![0].rules[1].layout.columnOrder).toEqual([]);
   expect(screen.queryByText("C")).toBeNull();
   fireEvent.click(screen.getByText(en.splitPrev));
   fireEvent.click(screen.getByText(en.splitPreset4));
@@ -181,7 +183,6 @@ it("rejects overlapping or out-of-document ranges and accepts a distinct range",
   };
   const onChange = vi.fn();
   render(<ColumnSplitEditor file={file} value={value} messages={en} onChange={onChange} />);
-  fireEvent.click(await screen.findByText(en.splitAddLayout));
   fireEvent.click(await screen.findByText(en.splitRange));
   const input = screen.getByLabelText(en.splitRange);
   for (const pages of ["1-2", "3", "2"]) {

@@ -113,12 +113,17 @@ export async function pdfToHtml(
     useSystemFonts: false,
   });
   const canvas = document.createElement("canvas");
-  let worker: Worker | undefined;
+  const workers: Worker[] = [];
+  const pending = new Set<(error: unknown) => void>();
+  // Two WASM heaps are worthwhile only on capable desktops with ordinary-sized pages.
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const parallel = opts.format === "avif" && navigator.hardwareConcurrency >= 4 &&
+    (memory === undefined || memory >= 4) && matchMedia("(pointer: fine)").matches;
+  const batch: ImageData[] = [];
   let cancelRender: (() => void) | undefined;
-  let rejectEncode: ((error: unknown) => void) | undefined;
   const abort = () => {
     cancelRender?.();
-    rejectEncode?.(signal.reason);
+    for (const reject of pending) reject(signal.reason);
     void task.destroy();
   };
   signal.addEventListener("abort", abort);
@@ -126,12 +131,39 @@ export async function pdfToHtml(
     const pdf = await task.promise;
     const toc = opts.bookmarks ? await outlineHtml(pdf) : "";
     const writer = htmlWriter(opts, title, toc, tocLabel);
+    let written = 0;
+    async function flush() {
+      signal.throwIfAborted();
+      const buffers = await Promise.all(batch.map((image, i) => {
+        const encoder = workers[i] ??= new Worker(
+          new URL("./imageEncoder.worker.ts", import.meta.url), { type: "module" },
+        );
+        return new Promise<ArrayBuffer>((resolve, reject) => {
+          pending.add(reject);
+          encoder.onmessage = ({ data }) => typeof data === "string" ? reject(new Error(data)) : resolve(data);
+          encoder.onerror = (e) => reject(new Error(e.message));
+          encoder.postMessage({ image, format: opts.format, quality: opts.quality }, [image.data.buffer]);
+        });
+      }));
+      pending.clear();
+      // Workers can finish out of order. Keep the HTML, ZIP and bookmarks in PDF order.
+      for (const [i, bytes] of buffers.entries()) {
+        signal.throwIfAborted();
+        await writer.page(++written, batch[i].height, bytes);
+        signal.throwIfAborted();
+        progress(written, pdf.numPages);
+      }
+      batch.length = 0;
+    }
     for (let n = 1; n <= pdf.numPages; n++) {
       signal.throwIfAborted();
       const page = await pdf.getPage(n);
       const viewport = page.getViewport({ scale: opts.width / page.getViewport({ scale: 1 }).width });
       const height = Math.max(1, Math.ceil(viewport.height));
       if (height > 16383 || height * opts.width > 16_000_000) throw new Error("Page too large");
+      const pair = parallel && height * opts.width <= 4_000_000;
+      if (!pair && batch.length) await flush();
+      signal.throwIfAborted();
       canvas.width = opts.width;
       canvas.height = height;
       const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: true })!;
@@ -143,22 +175,13 @@ export async function pdfToHtml(
       canvas.width = 0;
       page.cleanup();
       signal.throwIfAborted();
-      worker ??= new Worker(new URL("./imageEncoder.worker.ts", import.meta.url), { type: "module" });
-      const encoder = worker;
-      const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
-        rejectEncode = reject;
-        encoder.onmessage = ({ data }) => typeof data === "string" ? reject(new Error(data)) : resolve(data);
-        encoder.onerror = (e) => reject(new Error(e.message));
-        encoder.postMessage({ image, format: opts.format, quality: opts.quality }, [image.data.buffer]);
-      });
-      rejectEncode = undefined;
-      await writer.page(n, height, bytes);
-      progress(n, pdf.numPages);
+      batch.push(image);
+      if (!pair || batch.length === 2 || n === pdf.numPages) await flush();
     }
     return writer.finish();
   } finally {
     signal.removeEventListener("abort", abort);
-    worker?.terminate();
+    for (const worker of workers) worker.terminate();
     canvas.width = 0;
     if (!signal.aborted) await task.destroy();
   }

@@ -13,6 +13,7 @@ export function HtmlSettings({ value, messages: m, onChange }: {
   onChange: (opts: HtmlOptions) => void;
 }) {
   const update = (patch: Partial<HtmlOptions>) => onChange({ ...value, ...patch });
+  const presets = [[40, m.htmlSmall], [50, m.htmlBalanced], [65, m.htmlSharp]] as const;
   return (
     <div className="rp-tab-body">
       <Typography.Paragraph className="rp-desc" type="secondary">{m.htmlDesc}</Typography.Paragraph>
@@ -26,9 +27,16 @@ export function HtmlSettings({ value, messages: m, onChange }: {
               { label: "WebP", value: "webp" },
               { label: "JPEG", value: "jpeg" },
             ]} />
+          <span className="rp-note">{m.htmlFormats}</span>
         </div>
         <div className="rp-setting">
           <span>{m.htmlQuality}</span>
+          <div className="rp-quality" role="group" aria-label={m.htmlQuality}>
+            {presets.map(([quality, label]) => (
+              <button key={quality} type="button" aria-pressed={quality === value.quality}
+                onClick={() => { if (quality !== value.quality) update({ quality }); }}>{label}</button>
+            ))}
+          </div>
           <div className="rp-setting-row">
             <Slider min={1} max={100} value={value.quality} aria-label={m.htmlQuality}
               onChange={(quality) => update({ quality })} />
@@ -53,6 +61,7 @@ export function HtmlSettings({ value, messages: m, onChange }: {
               { icon: <FileTextOutlined />, label: m.htmlSingle, value: "html" },
               { icon: <FileZipOutlined />, label: "ZIP", value: "zip" },
             ]} />
+          <span className="rp-note">{m.htmlZipHint} {value.zip && m.htmlUnzip}</span>
         </div>
       </div>
       <div className="rp-html-footer">
@@ -60,7 +69,6 @@ export function HtmlSettings({ value, messages: m, onChange }: {
           <Switch checked={value.bookmarks} aria-label={m.htmlBookmarks} onChange={(bookmarks) => update({ bookmarks })} />
           {m.htmlBookmarks}
         </label>
-        {value.zip && <span className="rp-note" role="status">{m.htmlUnzip}</span>}
       </div>
     </div>
   );

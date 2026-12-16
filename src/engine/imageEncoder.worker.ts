@@ -8,7 +8,11 @@ self.onmessage = async ({ data }: MessageEvent<{
   const { image, format, quality } = data;
   try {
     const bytes = format === "avif"
-      ? await (await import("@jsquash/avif/encode.js")).default(image, { quality, speed: 8 })
+      ? await (await import("@jsquash/avif/encode.js")).default(image, {
+          quality, speed: 8,
+          // Preserve fine colored lettering except in the compact quality range.
+          subsample: quality < 50 ? 1 : 3,
+        })
       : format === "webp"
         ? await (await import("@jsquash/webp/encode.js")).default(image, { quality })
         : await (await import("@jsquash/jpeg/encode.js")).default(image, { quality });

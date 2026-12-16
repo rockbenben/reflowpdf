@@ -56,7 +56,7 @@ function pickFile() {
 }
 
 describe("PdfToMobile", () => {
-  it.each(["mobile", "tablet", "split"])("exports the generated %s PDF directly and keeps its download", async (mode) => {
+  it.each(["mobile", "tablet", "split"])("reviews settings before exporting the generated %s PDF and keeps its download", async (mode) => {
     const bytes = new Uint8Array([...PDF, 46, 55, 10]);
     const convert = vi.fn().mockResolvedValue(bytes);
     exportHtml.mockReset().mockResolvedValue(new Blob(["html"]));
@@ -67,11 +67,17 @@ describe("PdfToMobile", () => {
       fireEvent.click(await screen.findByText(zh.deviceTablet));
     }
     fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
-    const label = formatMessage(zh.htmlExport, { format: "HTML" });
+    const label = zh.htmlSettings;
     fireEvent.click(await screen.findByText(label));
+    await screen.findByText(zh.htmlQuality);
+    expect(exportHtml).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText(zh.htmlSharp));
+    fireEvent.click(screen.getByText("WebP"));
+    fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
     await screen.findByTestId("download-btn");
     expect(exportHtml).toHaveBeenCalledTimes(1);
     expect(exportHtml.mock.calls[0][0]).toEqual(bytes);
+    expect(exportHtml.mock.calls[0][1]).toMatchObject({ format: "webp", quality: 65 });
     expect(exportHtml.mock.calls[0][2]).toBe(`doc-${mode}`);
     expect(screen.getByTestId("active-file-bar").textContent).toContain(`doc-${mode}.pdf`);
     expect(screen.getByText(new RegExp(`doc-${mode}\\.html`))).toBeTruthy();
@@ -93,7 +99,8 @@ describe("PdfToMobile", () => {
     pickFile();
     const run = screen.getByTestId("convert-btn").querySelector("button")!;
     fireEvent.click(run);
-    fireEvent.click(await screen.findByText(formatMessage(zh.htmlExport, { format: "HTML" })));
+    fireEvent.click(await screen.findByText(zh.htmlSettings));
+    fireEvent.click(run);
     await waitFor(() => expect(exportHtml).toHaveBeenCalledOnce());
     fireEvent.click(screen.getByText("ZIP"));
     expect(exportHtml.mock.calls[0][4].aborted).toBe(true);
@@ -134,6 +141,23 @@ describe("PdfToMobile", () => {
     fireEvent.click(download.querySelector("button")!);
     expect(saveAs).toHaveBeenLastCalledWith("blob:mock", "doc.zip");
     expect(convert).not.toHaveBeenCalled();
+  });
+
+  it.each([[3, "-50.0%"], [9, "+50.0%"]])("compares a %i byte HTML file with the input PDF", async (size, delta) => {
+    exportHtml.mockReset().mockImplementation(async (...args) => {
+      const progress = args[5];
+      progress(2, 2);
+      return new Blob([new Uint8Array(size)]);
+    });
+    render(<PdfToMobile convert={vi.fn()} />);
+    pickFile();
+    fireEvent.click(screen.getByText(zh.tabHtml));
+    fireEvent.click(screen.getByText(zh.htmlSmall));
+    fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
+    await screen.findByTestId("download-btn");
+    expect(exportHtml.mock.calls[0][1].quality).toBe(40);
+    fireEvent.click(screen.getByText(zh.htmlSmall));
+    expect(screen.getByText(zh.htmlPages + " 2", { exact: false }).textContent).toContain(delta);
   });
 
   it("renders the title, dragger and a disabled convert button initially", () => {
@@ -262,11 +286,11 @@ describe("PdfToMobile", () => {
   }
 
   it("counts engine bytes while they arrive, before any page progress", async () => {
-    const MB = 1024 * 1024;
+    const MiB = 1024 * 1024;
     const { convert, release } = gatedConvert(
-      (opts) => opts.onEngineProgress?.({ loaded: 5 * MB, total: 26 * MB, source: "network" }),
+      (opts) => opts.onEngineProgress?.({ loaded: 5 * MiB, total: 26 * MiB, source: "network" }),
       // A gzip transfer reports decoded bytes past the compressed length.
-      (opts) => opts.onEngineProgress?.({ loaded: 27 * MB, total: 26 * MB, source: "network" }),
+      (opts) => opts.onEngineProgress?.({ loaded: 27 * MiB, total: 26 * MiB, source: "network" }),
       (opts) => opts.onProgress?.({ page: 1, total: 4 }),
     );
     render(<PdfToMobile convert={convert} />);
@@ -276,11 +300,11 @@ describe("PdfToMobile", () => {
     fireEvent.click(btn);
 
     const status = () => screen.getByTestId("status-line").textContent ?? "";
-    await waitFor(() => expect(status()).toBe(`${zh.loadingEngine} 5.0 MB / 26.0 MB`));
+    await waitFor(() => expect(status()).toBe(`${zh.loadingEngine} 5.0 MiB / 26.0 MiB`));
     // No page bar yet — a 0% bar next to a byte counter reads as stuck.
     expect(document.querySelector(".ant-progress")).toBeNull();
     release();
-    await waitFor(() => expect(status()).toBe(`${zh.loadingEngine} 27.0 MB`));
+    await waitFor(() => expect(status()).toBe(`${zh.loadingEngine} 27.0 MiB`));
     release();
     await waitFor(() => expect(status()).toBe(`${zh.converting} 25%`));
     expect(document.querySelector(".ant-progress")).toBeTruthy();
@@ -289,9 +313,9 @@ describe("PdfToMobile", () => {
   });
 
   it("says the engine came from local cache instead of showing a download", async () => {
-    const MB = 1024 * 1024;
+    const MiB = 1024 * 1024;
     const { convert } = gatedConvert((opts) =>
-      opts.onEngineProgress?.({ loaded: 37 * MB, total: 37 * MB, source: "cache" }),
+      opts.onEngineProgress?.({ loaded: 37 * MiB, total: 37 * MiB, source: "cache" }),
     );
     render(<PdfToMobile convert={convert} />);
     pickFile();
@@ -300,7 +324,7 @@ describe("PdfToMobile", () => {
     fireEvent.click(btn);
 
     await screen.findByText(zh.engineReadyFromCache);
-    expect(screen.queryByText(/MB/)).toBeNull();
+    expect(screen.queryByText(/MiB/)).toBeNull();
   });
 
   it("cancels a running conversion and returns to idle", async () => {

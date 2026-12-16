@@ -786,6 +786,34 @@ body {
 .rp-setting-row > :first-child { flex: 1; min-width: 0; }
 .rp-setting-row .ant-input-number { width: 106px; }
 .rp-setting-row .ant-slider { margin-inline: 8px; }
+.rp-quality {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+.rp-quality button {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 8px 3px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--graphite-2);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.rp-quality button:hover { color: var(--lens); }
+.rp-quality button:focus-visible { outline: 2px solid var(--lens); }
+.rp-quality button[aria-pressed="true"] {
+  background: var(--lens);
+  color: #fff;
+  font-weight: 600;
+}
 .rp-html-footer { padding-top: 16px; border-top: 1px solid var(--line-2); }
 .rp-switch { cursor: pointer; font-size: 14px; }
 
