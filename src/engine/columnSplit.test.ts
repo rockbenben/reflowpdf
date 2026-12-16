@@ -35,6 +35,14 @@ describe("parsePageRanges", () => {
 });
 
 describe("buildColumnOrder", () => {
+  it("accepts only complete permutations and prioritizes them over legacy flags", () => {
+    const opts = { pageNum1: 1, rtl: true, oddLastColFirst: true };
+    expect(buildColumnOrder(3, { ...opts, columnOrder: [1, 2, 0] })).toEqual([1, 2, 0]);
+    for (const columnOrder of [[1], [1, 1, 2], [-1, 0, 1], [0, 1, 3], [0, 1, 1.5]]) {
+      expect(buildColumnOrder(3, { ...opts, columnOrder })).toEqual([0, 2, 1]);
+    }
+  });
+
   it("handles LTR, RTL, oddLastColFirst, and combined RTL + oddLastColFirst without double reversal", () => {
     // 3 columns: visual 0, 1, 2
     expect(buildColumnOrder(3, { pageNum1: 1 })).toEqual([0, 1, 2]);
@@ -131,6 +139,26 @@ describe("splitPdfColumns", () => {
     expect(first.height).toBeCloseTo(510, 3);
   });
 
+  it("exports custom odd and even columns top to bottom with range and skip overrides", async () => {
+    const src = await createTestPdf(4, 900, 600);
+    const out = await splitPdfColumns(src, {
+      rules: [
+        { scope: "odd", layout: { columns: 3, rows: 2, columnOrder: [2, 0, 1] } },
+        { scope: "even", layout: { columns: 3, columnOrder: [1, 2, 0] } },
+        { scope: "range", pages: "3", layout: { columns: 2, columnOrder: [1, 0] } },
+      ],
+      skipPages: "4",
+    });
+    const doc = await PDFDocument.load(out);
+    expect(doc.getPages().map(page => {
+      const { x, y, width } = page.getCropBox();
+      return [x, y, width];
+    })).toEqual([
+      [600, 300, 300], [600, 0, 300], [0, 300, 300], [0, 0, 300], [300, 300, 300], [300, 0, 300],
+      [300, 0, 300], [600, 0, 300], [0, 0, 300], [450, 0, 450], [0, 0, 450], [0, 0, 900],
+    ]);
+  });
+
   it("supports skipPages, oddLastColFirst, and RTL + oddLastColFirst", async () => {
     const src = await createTestPdf(3, 900, 600);
     const out = await splitPdfColumns(src, {
@@ -181,7 +209,10 @@ describe("splitPdfColumns", () => {
     expect(p270.height).toBeCloseTo(300, 3);
   });
 
-  it("keeps page-start bookmarks on the cover when odd pages put the last column first", async () => {
+  it.each([
+    { columns: 3, oddLastColFirst: true },
+    { rules: [{ scope: "odd" as const, layout: { columns: 3, columnOrder: [2, 0, 1] } }] },
+  ])("keeps page-start bookmarks on the cover with %o", async (options) => {
     const doc = await PDFDocument.create();
     const ctx = doc.context;
     const first = doc.addPage([792, 612]);
@@ -199,7 +230,7 @@ describe("splitPdfColumns", () => {
     }));
     doc.catalog.set(PDFName.of("Outlines"), ctx.obj({ First: start, Last: section, Count: 3 }));
 
-    const data = await splitPdfColumns(await doc.save(), { columns: 3, oddLastColFirst: true });
+    const data = await splitPdfColumns(await doc.save(), options);
     const task = getDocument({ data });
     try {
       const pdf = await task.promise;
@@ -278,7 +309,8 @@ describe("splitPdfColumns", () => {
   it.each([
     { rotation: 0, rtl: false },
     { rotation: 90, rtl: true },
-  ])("resolves decimal cuts without moving adjacent destinations %o", async ({ rotation, rtl }) => {
+    { rotation: 0, rtl: false, columnOrder: [1, 0] },
+  ])("resolves decimal cuts without moving adjacent destinations %o", async ({ rotation, rtl, columnOrder }) => {
     const doc = await PDFDocument.create();
     const page = doc.addPage([800, 800]);
     page.setRotation(degrees(rotation));
@@ -289,12 +321,12 @@ describe("splitPdfColumns", () => {
       : { before: dest(439.99, 439.99), cut: dest(440, 440), after: dest(440.01, 440.01) };
     doc.catalog.set(PDFName.of("Dests"), doc.context.obj(destinations));
     const data = await splitPdfColumns(await doc.save(), {
-      colCuts: [0, 0.55, 1], rowCuts: [0, 0.55, 1], rtl,
+      colCuts: [0, 0.55, 1], rowCuts: [0, 0.55, 1], rtl, columnOrder,
     });
     const task = getDocument({ data });
     try {
       const pdf = await task.promise;
-      const expected = rtl ? { before: 2, after: 1, cut: 1 } : { before: 0, after: 3, cut: 3 };
+      const expected = rtl || columnOrder ? { before: 2, after: 1, cut: 1 } : { before: 0, after: 3, cut: 3 };
       for (const [key, index] of Object.entries(expected)) {
         const target = await pdf.getDestination(key);
         expect(await pdf.getPageIndex(target![0]), key).toBe(index);

@@ -440,7 +440,7 @@ describe("PdfToMobile", () => {
     expect(screen.getByTestId("split-editor")).toBeTruthy();
     expect(screen.queryByText(zh.advanced)).toBeNull();
 
-    // Expand advanced split options and toggle odd-page last-column-first
+    // Expand advanced split options and verify custom order is passed to the engine
     await user.click(screen.getByText(zh.splitAdvanced));
     for (const [label, hint] of [
       [zh.splitOverlap, zh.splitOverlapHint],
@@ -448,13 +448,10 @@ describe("PdfToMobile", () => {
     ]) {
       expect(screen.getByLabelText(label).getAttribute("aria-describedby")).toBe(screen.getByText(hint).id);
     }
-    const cover = screen.getByLabelText(zh.splitOddCover);
-    const example = document.getElementById(cover.getAttribute("aria-describedby")!);
-    expect(example?.textContent).toContain("3 → 1 → 2");
-    await user.click(screen.getByLabelText(zh.splitRtl));
-    expect(example?.textContent).toContain("1 → 3 → 2");
-    expect(example?.textContent).toContain("3 → 2 → 1");
-    await user.click(cover);
+    await user.click(screen.getByText(zh.splitRtl));
+    await user.click(screen.getByText(zh.splitCustom));
+    await user.click(screen.getByRole("button", { name: "A" }));
+    await user.click(screen.getByRole("button", { name: "C" }));
     const convertBtn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
     await waitFor(() => expect(convertBtn.disabled).toBe(false));
     fireEvent.click(convertBtn);
@@ -467,7 +464,7 @@ describe("PdfToMobile", () => {
         split: expect.objectContaining({
           columns: 3,
           rows: 1,
-          oddLastColFirst: true,
+          columnOrder: [0, 2, 1],
         }),
       }),
     );

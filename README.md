@@ -151,7 +151,7 @@ const out = await convertPdf(
     fontScale: 1.0, // 字号倍数
     trimMargins: true,
     // 以下仅 split 模式生效:
-    split: { columns: 3, rows: 1, oddLastColFirst: false },
+    split: { columns: 3, rows: 1, columnOrder: [2, 0, 1] }, // 从左起编号 0、1、2，按 C → A → B 输出
     onProgress: ({ page, total }) => console.log(`${page}/${total}`),
   },
   {

@@ -123,7 +123,7 @@ const out = await convertPdf(
     columns: "auto", // 1 | 2 | 4 | "auto" (reflow-only)
     fontScale: 1.0,
     trimMargins: true, // reflow-only
-    split: { columns: 3, rows: 1, oddLastColFirst: false }, // split-only
+    split: { columns: 3, rows: 1, columnOrder: [2, 0, 1] }, // Zero-based columns from the left, output C → A → B
     onProgress: ({ page, total }) => console.log(`${page}/${total}`),
     onNotice: (code) => {}, // non-fatal notices, e.g. "noTextLayerFallback"
     onEngineProgress: ({ loaded, total, source }) => {}, // engine bytes; total 0 = unknown length

@@ -1,5 +1,5 @@
 import { useCallback, useContext, useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Collapse, ConfigProvider, Input, InputNumber, Space, Switch, Typography } from "antd";
+import { Alert, Button, Collapse, ConfigProvider, Input, InputNumber, Space, Typography } from "antd";
 import { AimOutlined, LeftOutlined, ReloadOutlined, RightOutlined } from "@ant-design/icons";
 import {
   buildColumnOrder,
@@ -11,6 +11,7 @@ import {
   type SplitLayout,
 } from "../engine/columnSplit.js";
 import type { TextItem } from "../engine/segment.js";
+import { ReadingOrder, columnName } from "./ReadingOrder.js";
 import { SplitLayouts, type LayoutRule } from "./SplitLayouts.js";
 import { formatMessage, type Messages } from "./messages.js";
 
@@ -29,6 +30,7 @@ export const DEFAULT_SPLIT_CONFIG: ColumnSplitConfig = {
   rules: [],
   rtl: false,
   oddLastColFirst: false,
+  columnOrder: [],
 };
 
 export interface ColumnSplitEditorProps {
@@ -70,16 +72,13 @@ const SPLIT_PRESETS: Array<{
 function tileBadges(value: Required<SplitLayout>, pageNo: number) {
   const nCols = Math.max(1, value.colCuts.length - 1);
   const nRows = Math.max(1, value.rowCuts.length - 1);
-  const colOrder = buildColumnOrder(nCols, {
-    rtl: value.rtl,
-    oddLastColFirst: value.oddLastColFirst,
-    pageNum1: pageNo,
-  });
-  const out: Array<{ order: number; leftPct: number; topPct: number; width: number; height: number }> = [];
+  const colOrder = buildColumnOrder(nCols, { ...value, pageNum1: pageNo });
+  const out: Array<{ column: number; order: number; leftPct: number; topPct: number; width: number; height: number }> = [];
   let order = 1;
   for (const c of colOrder) {
     for (let r = 0; r < nRows; r++) {
       out.push({
+        column: c,
         order: order++,
         width: (value.colCuts[c + 1] - value.colCuts[c]) * 100,
         height: (value.rowCuts[r + 1] - value.rowCuts[r]) * 100,
@@ -94,13 +93,13 @@ function tileBadges(value: Required<SplitLayout>, pageNo: number) {
 function SplitDiagram({ layout, page }: { layout: Required<SplitLayout>; page: number }) {
   return (
     <div className="rp-split-schematic-sheet" dir="ltr" aria-hidden="true">
-      {tileBadges(layout, page).map(({ order, leftPct, topPct, width, height }) => (
+      {tileBadges(layout, page).map(({ column, order, leftPct, topPct, width, height }) => (
         <span
           key={order}
           className="rp-schematic-tile"
           style={{ left: leftPct + "%", top: topPct + "%", width: width + "%", height: height + "%" }}
         >
-          <b>{order}</b>
+          <b>{layout.columnOrder.length ? columnName(column) : order}</b>
         </span>
       ))}
       {layout.colCuts.slice(1, -1).map((c, i) => (
@@ -154,16 +153,17 @@ export function ColumnSplitEditor({
   const value = active?.layout ?? config;
   const onChange = useCallback(
     (next: Required<SplitLayout>) => {
+      if (next.columnOrder.length && next.columnOrder.length !== next.columns) {
+        const kept = next.columnOrder.filter(c => c < next.columns);
+        const added = Array.from({ length: next.columns - kept.length }, (_, i) => kept.length + i);
+        next = { ...next, columnOrder: [...kept, ...added] };
+      }
       if (!active) commit({ ...config, ...next });
       else commit({ ...config, rules: rules.map((r) => (r === active ? { ...r, layout: next } : r)) });
     },
     [active, commit, config, rules],
   );
   const hintId = useId();
-  const brochureOrder = (pageNum1: number) =>
-    buildColumnOrder(3, { rtl: value.rtl, oddLastColFirst: true, pageNum1 })
-      .map((index) => index + 1)
-      .join(" → ");
   const isRtl = direction === "rtl";
   const [numPages, setNumPages] = useState(0);
   const [previewReady, setPreviewReady] = useState(false);
@@ -477,6 +477,15 @@ export function ColumnSplitEditor({
           </div>
         </div>
 
+        {!preview && value.columns > 1 && (
+          <ReadingOrder
+            key={pageNo + "-" + value.columns}
+            value={value}
+            messages={messages}
+            onChange={onChange}
+          />
+        )}
+
         {previewReady && numPages > 0 ? (
           <div className="rp-split-stage-wrap">
             <div className="rp-split-toolbar">
@@ -590,7 +599,7 @@ export function ColumnSplitEditor({
                         className="rp-tile-badge"
                         style={{ left: `${b.leftPct}%`, top: `${b.topPct}%` }}
                       >
-                        {b.order}
+                        {value.columnOrder.length ? columnName(b.column) + " · " : ""}{b.order}
                       </span>
                     ))}
                     {value.colCuts.map((c, idx) => (
@@ -697,16 +706,12 @@ export function ColumnSplitEditor({
           </div>
         ) : (
           <div className="rp-split-schematic-wrap">
-            {value.oddLastColFirst && value.columns > 1 ? (
-              <div className="rp-schematic-pair">
-                <div><SplitDiagram layout={value} page={1} />{messages.splitOdd}</div>
-                <div><SplitDiagram layout={value} page={2} />{messages.splitEven}</div>
-              </div>
-            ) : (
-              <SplitDiagram layout={value} page={1} />
+            <SplitDiagram layout={value} page={1} />
+            {value.columnOrder.length > 0 && (
+              <strong className="rp-order-summary" dir="ltr">{value.columnOrder.map(columnName).join(" → ")}</strong>
             )}
             <Typography.Text type="secondary" className="rp-split-empty-hint">
-              {file ? messages.splitPreviewUnavailable : messages.splitEmptyHint}
+              {file ? messages.splitPreviewUnavailable : value.columnOrder.length ? messages.splitOrderHint : messages.splitEmptyHint}
             </Typography.Text>
           </div>
         )}
@@ -754,31 +759,6 @@ export function ColumnSplitEditor({
                         </Typography.Text>
                       </label>
                     </div>
-                    <div className="rp-split-toggles">
-                      <label className="rp-split-toggle">
-                        <Switch
-                          aria-label={messages.splitRtl}
-                          checked={value.rtl}
-                          onChange={(checked) => onChange({ ...value, rtl: checked })}
-                        />
-                        <Typography.Text>{messages.splitRtl}</Typography.Text>
-                      </label>
-                      <label className="rp-split-toggle">
-                        <Switch
-                          aria-label={messages.splitOddCover}
-                          aria-describedby={hintId + "-OddCover"}
-                          checked={value.oddLastColFirst}
-                          onChange={(checked) => onChange({ ...value, oddLastColFirst: checked })}
-                        />
-                        <Typography.Text>{messages.splitOddCover}</Typography.Text>
-                      </label>
-                    </div>
-                    <Typography.Text type="secondary" id={hintId + "-OddCover"}>
-                      {formatMessage(messages.splitCoverHint, {
-                        odd: brochureOrder(1),
-                        even: brochureOrder(2),
-                      })}
-                    </Typography.Text>
                   </div>
                 ),
               },

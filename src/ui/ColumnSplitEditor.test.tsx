@@ -43,18 +43,29 @@ afterEach(() => {
   getTextContent.mockReset();
 });
 
-it("compares odd and even output positions before selecting a PDF", () => {
-  const props = { file: null, messages: en, onChange: vi.fn() };
-  const { container, rerender } = render(<ColumnSplitEditor {...props} value={DEFAULT_SPLIT_CONFIG} />);
-  const firstColumns = () => Array.from(container.querySelectorAll<HTMLElement>(".rp-split-schematic-sheet"),
-    sheet => parseFloat(sheet.querySelector<HTMLElement>(".rp-schematic-tile")!.style.left));
-  expect(firstColumns()).toEqual([0]);
-
-  const folded = { ...DEFAULT_SPLIT_CONFIG, oddLastColFirst: true };
-  rerender(<ColumnSplitEditor {...props} value={folded} />);
-  expect(firstColumns()).toEqual([expect.closeTo(100 * 2 / 3), 0]);
-  rerender(<ColumnSplitEditor {...props} value={{ ...folded, rtl: true }} />);
-  expect(firstColumns()).toEqual([0, expect.closeTo(100 * 2 / 3)]);
+it("keeps a custom reading order local to the odd-page layout", async () => {
+  const file = Object.assign(new File([], "paper.pdf"), { arrayBuffer: async () => new ArrayBuffer(0) });
+  const props = { file, messages: en, onChange: vi.fn() };
+  const { rerender } = render(<ColumnSplitEditor {...props} value={DEFAULT_SPLIT_CONFIG} />);
+  const update = () => rerender(<ColumnSplitEditor {...props} value={props.onChange.mock.lastCall![0]} />);
+  fireEvent.click(await screen.findByText(en.splitAddLayout));
+  fireEvent.click(await screen.findByText(en.splitOdd));
+  update();
+  fireEvent.click(screen.getByText(en.splitCustom));
+  update();
+  for (let i = 0; i < 2; i++) {
+    fireEvent.keyDown(screen.getByText("C"), { key: "ArrowLeft" });
+    update();
+  }
+  const next = props.onChange.mock.lastCall![0];
+  expect(next.columnOrder).toEqual([]);
+  expect(next.rules[0].layout.columnOrder).toEqual([2, 0, 1]);
+  expect(document.querySelector(".rp-tile-badge")?.textContent).toContain("C");
+  fireEvent.click(screen.getByText(en.splitNext));
+  expect(screen.queryByText("C")).toBeNull();
+  fireEvent.click(screen.getByText(en.splitPrev));
+  fireEvent.click(screen.getByText(en.splitPreset4));
+  expect(props.onChange.mock.lastCall![0].rules[0].layout.columnOrder).toEqual([2, 0, 1, 3]);
 });
 
 it.each(["page", "file", "cuts", "unchanged"])("checks detection freshness after %s", async (change) => {

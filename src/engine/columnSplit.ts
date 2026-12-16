@@ -27,6 +27,8 @@ export interface SplitLayout {
   rowCuts?: number[];
   /** Extra overlap (points, 0..72) added around interior cut edges. Default: 0. */
   overlapPt?: number;
+  /** Zero-based source columns in output order. A full permutation overrides legacy direction flags. */
+  columnOrder?: number[];
   /** Right-to-left column reading order. Default: false. */
   rtl?: boolean;
   /**
@@ -69,10 +71,7 @@ export function splitTiles(opts: SplitLayout, pageNum1: number, sideW: number, s
   const nCols = colCuts.length - 1;
   const nRows = rowCuts.length - 1;
   const ov = Math.min(72, Math.max(0, Number.isFinite(opts.overlapPt) ? opts.overlapPt! : 0));
-  const rtl = Boolean(opts.rtl);
-  const oddLastColFirst = Boolean(opts.oddLastColFirst);
-
-  const colOrder = buildColumnOrder(nCols, { rtl, oddLastColFirst, pageNum1 });
+  const colOrder = buildColumnOrder(nCols, { ...opts, pageNum1 });
 
   const tiles: Array<{ bounds: Bounds; core: Bounds }> = [];
   for (const i of colOrder) {
@@ -136,6 +135,11 @@ export function parsePageRanges(spec: string, pageCount?: number): Set<number> {
   return out;
 }
 
+function validOrder(order: number[] | undefined, count: number): order is number[] {
+  return Array.isArray(order) && order.length === count && new Set(order).size === count &&
+    Array.from(order).every(c => Number.isInteger(c) && c >= 0 && c < count);
+}
+
 /**
  * Compute the 0-based visual left-to-right column indices in output reading order.
  * Callers index `colCuts[i]..colCuts[i + 1]` directly using each returned `i`
@@ -143,8 +147,9 @@ export function parsePageRanges(spec: string, pageCount?: number): Set<number> {
  */
 export function buildColumnOrder(
   nCols: number,
-  opts: { rtl?: boolean; oddLastColFirst?: boolean; pageNum1: number },
+  opts: SplitLayout & { pageNum1: number },
 ): number[] {
+  if (validOrder(opts.columnOrder, nCols)) return opts.columnOrder.slice();
   const order = Array.from({ length: nCols }, (_, i) => i);
   if (opts.rtl) order.reverse();
   if (opts.oddLastColFirst && nCols > 1 && opts.pageNum1 % 2 === 1) {
@@ -464,7 +469,12 @@ export async function splitPdfColumns(
     const annots = node.Annots();
     const output: Tile[] = [];
     const split: SplitPage = { tiles: output };
-    if (layout.oddLastColFirst && (n + 1) % 2 === 1 && sanitizeCuts(layout.colCuts, layout.columns ?? 3).length > 2) {
+    // A page-start bookmark follows the first output panel, including custom brochure layouts.
+    const count = sanitizeCuts(layout.colCuts, layout.columns ?? 3).length - 1;
+    const coverFirst = validOrder(layout.columnOrder, count)
+      ? layout.columnOrder[0] !== 0
+      : layout.oddLastColFirst && (n + 1) % 2 === 1 && count > 1;
+    if (coverFirst) {
       const { x, y, width, height } = box;
       split.cover = {
         source: visualStart([x, y, x + width, y + height], rot),

@@ -911,11 +911,6 @@ body {
   line-height: 1.55;
 }
 
-.rp-split-toggles {
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-
 .rp-split-stage[data-result="true"] canvas {
   width: auto;
   max-height: 68vh;
@@ -972,6 +967,16 @@ body {
 
   .rp-split-stack[data-schematic="true"] > .rp-split-schematic-wrap {
     grid-column: 2;
+    grid-row: 1;
+  }
+
+  .rp-split-stack[data-schematic="true"]:has(.rp-order) > .rp-split-schematic-wrap {
+    grid-row: 1 / 3;
+  }
+
+  .rp-split-stack[data-schematic="true"] > .rp-order {
+    grid-column: 1;
+    grid-row: 2;
   }
 }
 
@@ -1075,18 +1080,102 @@ body {
   grid-template-rows: subgrid;
 }
 
-.rp-split-toggles {
+.rp-order {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 20px;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
 }
 
-.rp-split-toggle {
-  flex: 1 1 210px;
+.rp-order .rp-split-label {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.rp-order .ant-radio-group {
   display: flex;
-  gap: 10px;
+  max-width: 100%;
+}
+
+[data-schematic="true"] .rp-order .ant-radio-group {
+  width: 100%;
+}
+
+.rp-order .ant-radio-button-wrapper {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  height: auto;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.rp-order .ant-radio-button-wrapper-checked {
+  background: var(--lens-soft);
+}
+
+.rp-order-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.rp-order-list > span {
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.rp-order-list button {
+  display: flex;
   align-items: center;
-  cursor: pointer;
+  justify-content: center;
+  gap: 5px;
+  min-width: 60px;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: inherit;
+  background: var(--panel);
+  color: var(--graphite);
+  font: 600 15px var(--mono);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.rp-order-list button .anticon { color: var(--muted); }
+
+.rp-order-list button:is(:hover, :focus-visible, [aria-pressed="true"], :active) {
+  border-color: var(--lens);
+  background: var(--lens-soft);
+  color: var(--lens);
+}
+
+.rp-order-list button:active {
+  position: relative;
+  z-index: 3;
+  cursor: grabbing;
+  box-shadow: var(--lift-md);
+  opacity: .85;
+}
+
+.rp-order-list [data-target="true"] {
+  outline: 2px dashed var(--lens);
+}
+
+.rp-order-summary {
+  font: 600 15px var(--mono);
+  color: var(--lens);
+  overflow-wrap: anywhere;
+}
+
+.rp-order-hint {
+  font-size: 12.5px;
+  color: var(--muted);
 }
 
 .rp-split-stage-wrap {
@@ -1299,16 +1388,7 @@ body {
   text-align: center;
 }
 
-.rp-schematic-pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
-  width: min(100%, 460px);
-  gap: 16px;
-  font-size: 13px;
-  color: var(--graphite-2);
-}
-
-.rp-schematic-pair .rp-split-schematic-sheet {
+.rp-split-schematic-sheet {
   margin: 0 auto 8px;
 }
 
