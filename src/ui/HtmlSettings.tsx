@@ -1,4 +1,5 @@
-import { InputNumber, Segmented, Slider, Space, Switch, Typography } from "antd";
+import { InputNumber, Segmented, Slider, Switch, Typography } from "antd";
+import { FileTextOutlined, FileZipOutlined } from "@ant-design/icons";
 import type { HtmlOptions } from "../engine/pdfToHtml.js";
 import type { Messages } from "./messages.js";
 
@@ -14,36 +15,53 @@ export function HtmlSettings({ value, messages: m, onChange }: {
   const update = (patch: Partial<HtmlOptions>) => onChange({ ...value, ...patch });
   return (
     <div className="rp-tab-body">
-      <Typography.Text type="secondary">{m.htmlDesc}</Typography.Text>
-      <Space wrap>
-        <Typography.Text strong>{m.htmlFormat}</Typography.Text>
-        <Segmented<HtmlOptions["format"]> value={value.format} onChange={(format) => update({ format })}
-          options={[
-            { label: "AVIF", value: "avif" },
-            { label: "WebP", value: "webp" },
-            { label: "JPEG", value: "jpeg" },
-          ]} />
-      </Space>
-      <Space wrap>
-        <Typography.Text strong>{m.htmlWidth}</Typography.Text>
-        <Segmented value={value.width} options={[800, 1200, 1600]} onChange={(width) => update({ width })} />
-        <InputNumber aria-label={m.htmlWidth} min={320} max={3200} precision={0} suffix="px"
-          value={value.width} onChange={(width) => { if (width) update({ width }); }} />
-      </Space>
-      <div>
-        <Typography.Text strong>{m.htmlQuality} · {value.quality}</Typography.Text>
-        <Slider min={1} max={100} value={value.quality} aria-label={m.htmlQuality}
-          onChange={(quality) => update({ quality })} />
+      <Typography.Paragraph className="rp-desc" type="secondary">{m.htmlDesc}</Typography.Paragraph>
+      <div className="rp-html-grid">
+        <div className="rp-setting">
+          <span>{m.htmlFormat}</span>
+          <Segmented<HtmlOptions["format"]> block aria-label={m.htmlFormat}
+            value={value.format} onChange={(format) => update({ format })}
+            options={[
+              { label: "AVIF", value: "avif" },
+              { label: "WebP", value: "webp" },
+              { label: "JPEG", value: "jpeg" },
+            ]} />
+        </div>
+        <div className="rp-setting">
+          <span>{m.htmlQuality}</span>
+          <div className="rp-setting-row">
+            <Slider min={1} max={100} value={value.quality} aria-label={m.htmlQuality}
+              onChange={(quality) => update({ quality })} />
+            <InputNumber aria-label={m.htmlQuality} min={1} max={100} precision={0}
+              value={value.quality} onChange={(quality) => { if (quality) update({ quality }); }} />
+          </div>
+        </div>
+        <div className="rp-setting">
+          <span>{m.htmlWidth}</span>
+          <div className="rp-setting-row">
+            <Segmented block aria-label={m.htmlWidth} value={value.width} options={[800, 1200, 1600]}
+              onChange={(width) => update({ width })} />
+            <InputNumber aria-label={m.htmlWidth} min={320} max={3200} precision={0} suffix="px"
+              value={value.width} onChange={(width) => { if (width) update({ width }); }} />
+          </div>
+        </div>
+        <div className="rp-setting">
+          <span>{m.htmlOutput}</span>
+          <Segmented block aria-label={m.htmlOutput} value={value.zip ? "zip" : "html"}
+            onChange={(v) => update({ zip: v === "zip" })}
+            options={[
+              { icon: <FileTextOutlined />, label: m.htmlSingle, value: "html" },
+              { icon: <FileZipOutlined />, label: "ZIP", value: "zip" },
+            ]} />
+        </div>
       </div>
-      <Space wrap size="large">
-        <Segmented value={value.zip ? "zip" : "html"} onChange={(v) => update({ zip: v === "zip" })}
-          options={[{ label: m.htmlSingle, value: "html" }, { label: "ZIP", value: "zip" }]} />
-        <Space>
-          <Switch checked={value.bookmarks} aria-label={m.htmlToc} onChange={(bookmarks) => update({ bookmarks })} />
-          {m.htmlToc}
-        </Space>
-      </Space>
-      {value.zip && <Typography.Text type="secondary">{m.htmlUnzip}</Typography.Text>}
+      <div className="rp-html-footer">
+        <label className="rp-switch">
+          <Switch checked={value.bookmarks} aria-label={m.htmlBookmarks} onChange={(bookmarks) => update({ bookmarks })} />
+          {m.htmlBookmarks}
+        </label>
+        {value.zip && <span className="rp-note" role="status">{m.htmlUnzip}</span>}
+      </div>
     </div>
   );
 }

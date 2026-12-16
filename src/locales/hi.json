@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF से HTML",
+    "choosePdf": "PDF चुनें",
+    "htmlOutput": "निर्यात प्रारूप",
     "htmlFormat": "चित्र प्रारूप",
     "htmlWidth": "पेज की चौड़ाई",
     "htmlQuality": "गुणवत्ता",
+    "htmlBookmarks": "PDF बुकमार्क से विषय सूची बनाएँ",
     "htmlToc": "विषय सूची",
     "htmlSingle": "एक HTML फ़ाइल",
     "htmlExport": "{format} निर्यात करें",

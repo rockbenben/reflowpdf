@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF zu HTML",
+    "choosePdf": "PDF auswählen",
+    "htmlOutput": "Exportformat",
     "htmlFormat": "Bildformat",
     "htmlWidth": "Seitenbreite",
     "htmlQuality": "Qualität",
+    "htmlBookmarks": "Inhaltsverzeichnis aus PDF-Lesezeichen erstellen",
     "htmlToc": "Inhalt",
     "htmlSingle": "Eine HTML-Datei",
     "htmlExport": "{format} exportieren",

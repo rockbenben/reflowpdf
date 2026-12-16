@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF’den HTML’ye",
+    "choosePdf": "PDF seç",
+    "htmlOutput": "Dışa aktarma biçimi",
     "htmlFormat": "Görsel biçimi",
     "htmlWidth": "Sayfa genişliği",
     "htmlQuality": "Kalite",
+    "htmlBookmarks": "PDF yer imlerinden içindekiler tablosu oluştur",
     "htmlToc": "İçindekiler",
     "htmlSingle": "Tek HTML dosyası",
     "htmlExport": "{format} olarak aktar",

@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF থেকে HTML",
+    "choosePdf": "PDF বেছে নিন",
+    "htmlOutput": "রপ্তানির ধরন",
     "htmlFormat": "ছবির ফরম্যাট",
     "htmlWidth": "পাতার প্রস্থ",
     "htmlQuality": "মান",
+    "htmlBookmarks": "PDF বুকমার্ক থেকে সূচিপত্র তৈরি করুন",
     "htmlToc": "সূচিপত্র",
     "htmlSingle": "একটি HTML ফাইল",
     "htmlExport": "{format} এক্সপোর্ট করুন",

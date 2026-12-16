@@ -3,12 +3,10 @@ import {
   Alert,
   Button,
   Card,
-  Collapse,
   Progress,
   Segmented,
   Select,
   Slider,
-  Space,
   Switch,
   Tabs,
   Typography,
@@ -22,6 +20,10 @@ import {
   FileTextOutlined,
   FilePdfOutlined,
   MobileOutlined,
+  TabletOutlined,
+  UploadOutlined,
+  ScissorOutlined,
+  FileZipOutlined,
   SwapOutlined,
 } from "@ant-design/icons";
 import { saveAs } from "file-saver";
@@ -122,7 +124,6 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const [columns, setColumns] = useState<1 | 2 | 4 | "auto">("auto");
   const [fontScale, setFontScale] = useState(1);
   const [trimMargins, setTrimMargins] = useState(true);
-  const [advOpen, setAdvOpen] = useState(false);
   const [splitConfig, setSplitConfig] = useState<ColumnSplitConfig>(DEFAULT_SPLIT_CONFIG);
 
   const effectiveLayout: ConvertOptions["layout"] = toolTab === "split" ? "split" : layout;
@@ -367,8 +368,11 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
             >
               <div className="rp-drop-inner">
                 <ModeDiagram kind="dropzone" />
-                <p className="ant-upload-text">{t("dragHint")}</p>
-                <p className="ant-upload-hint">{t("dragHintSub")}</p>
+                <div className="rp-drop-copy">
+                  <p className="ant-upload-text">{t("dragHint")}</p>
+                  <p className="ant-upload-hint">{t("dragHintSub")}</p>
+                </div>
+                <span className="rp-pick-file"><UploadOutlined />{t("choosePdf")}</span>
               </div>
             </Upload.Dragger>
           ) : (
@@ -439,19 +443,32 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
               key: "auto",
               label: (
                 <span className="rp-tab-item">
-                  <span className="rp-tab-title">{t("tabAuto")}</span>
+                  <span className="rp-tab-title"><MobileOutlined />{t("tabAuto")}</span>
                   <span className="rp-tab-sub">{t("tabAutoSub")}</span>
                 </span>
               ),
               children: (
                 <div className="rp-tab-body">
                   <div className="rp-layout-section">
-                    <Typography.Text strong className="rp-section-label">
-                      {t("layout")}
-                    </Typography.Text>
+                    <div className="rp-layout-head">
+                      <Typography.Text strong className="rp-section-label">{t("layout")}</Typography.Text>
+                      <div className="rp-device">
+                        <span>{t("device")}</span>
+                        <Segmented
+                          aria-label={t("device")}
+                          value={device}
+                          onChange={(v) => changeSetting(() => setDevice(v as "phone" | "tablet"))}
+                          options={[
+                            { icon: <MobileOutlined />, label: t("devicePhone"), value: "phone" },
+                            { icon: <TabletOutlined />, label: t("deviceTablet"), value: "tablet" },
+                          ]}
+                        />
+                      </div>
+                    </div>
                     <Segmented
                       block
                       className="rp-mode-cards"
+                      aria-label={t("layout")}
                       value={layout}
                       onChange={(v) => changeSetting(() => setLayout(v as AutoLayout))}
                       options={LAYOUT_OPTIONS.map((opt) => ({
@@ -470,87 +487,48 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                         ),
                       }))}
                     />
-                    <div className="rp-mode-detail">
-                      <Typography.Paragraph className="rp-desc" type="secondary">
-                        {t(LAYOUT_DESC[layout])}
-                      </Typography.Paragraph>
-                      <Typography.Paragraph className="rp-note" type="secondary">
-                        {t("autoEngineNote")}
-                      </Typography.Paragraph>
-                    </div>
+                    <Typography.Paragraph className="rp-desc" type="secondary" aria-live="polite">
+                      {t(LAYOUT_DESC[layout])}
+                    </Typography.Paragraph>
                   </div>
-
-                  <Collapse
-                    ghost
-                    className="rp-advanced-collapse"
-                    activeKey={advOpen ? ["adv"] : []}
-                    onChange={(keys) =>
-                      setAdvOpen(Array.isArray(keys) ? keys.includes("adv") : keys === "adv")
-                    }
-                    items={[
-                      {
-                        key: "adv",
-                        label: t("advanced"),
-                        extra: !advOpen ? (
-                          <span className="rp-adv-summary">
-                            {device === "tablet" ? t("deviceTablet") : t("devicePhone")}
-                          </span>
-                        ) : undefined,
-                        children: (
-                          <div className="rp-adv-body">
-                            <Space wrap align="center">
-                              <Typography.Text>{t("device")}</Typography.Text>
-                              <Segmented
-                                value={device}
-                                onChange={(v) => changeSetting(() => setDevice(v as "phone" | "tablet"))}
-                                options={[
-                                  { label: t("devicePhone"), value: "phone" },
-                                  { label: t("deviceTablet"), value: "tablet" },
-                                ]}
-                              />
-                            </Space>
-                            {layout === "reflow" && (
-                              <div className="rp-reflow-knobs">
-                                <Space wrap align="center">
-                                  <Typography.Text>{t("columns")}</Typography.Text>
-                                  <Select
-                                    value={columns}
-                                    className="rp-col-select"
-                                    onChange={(v) => changeSetting(() => setColumns(v))}
-                                    options={[
-                                      { label: t("colAuto"), value: "auto" },
-                                      { label: t("col1"), value: 1 },
-                                      { label: t("col2"), value: 2 },
-                                      { label: t("col4"), value: 4 },
-                                    ]}
-                                  />
-                                </Space>
-                                <div className="rp-font-slider">
-                                  <Typography.Text>
-                                    {formatMessage(t("fontScaleValue"), { scale: fontScale.toFixed(1) })}
-                                  </Typography.Text>
-                                  <Slider
-                                    min={0.6}
-                                    max={2}
-                                    step={0.1}
-                                    value={fontScale}
-                                    onChange={(v) => changeSetting(() => setFontScale(v))}
-                                  />
-                                </div>
-                                <Space align="center">
-                                  <Switch
-                                    checked={trimMargins}
-                                    onChange={(v) => changeSetting(() => setTrimMargins(v))}
-                                  />
-                                  <Typography.Text>{t("trimMargins")}</Typography.Text>
-                                </Space>
-                              </div>
-                            )}
-                          </div>
-                        ),
-                      },
-                    ]}
-                  />
+                  {layout === "reflow" && (
+                    <div className="rp-reflow-knobs">
+                      <div className="rp-setting">
+                        <span>{t("columns")}</span>
+                        <Select
+                          aria-label={t("columns")}
+                          value={columns}
+                          onChange={(v) => changeSetting(() => setColumns(v))}
+                          options={[
+                            { label: t("colAuto"), value: "auto" },
+                            { label: t("col1"), value: 1 },
+                            { label: t("col2"), value: 2 },
+                            { label: t("col4"), value: 4 },
+                          ]}
+                        />
+                      </div>
+                      <div className="rp-setting">
+                        <span>{formatMessage(t("fontScaleValue"), { scale: fontScale.toFixed(1) })}</span>
+                        <Slider
+                          aria-label={t("fontScale")}
+                          min={0.6}
+                          max={2}
+                          step={0.1}
+                          value={fontScale}
+                          onChange={(v) => changeSetting(() => setFontScale(v))}
+                        />
+                      </div>
+                      <label className="rp-switch">
+                        <Switch
+                          aria-label={t("trimMargins")}
+                          checked={trimMargins}
+                          onChange={(v) => changeSetting(() => setTrimMargins(v))}
+                        />
+                        {t("trimMargins")}
+                      </label>
+                    </div>
+                  )}
+                  <Typography.Text className="rp-note">{t("autoEngineNote")}</Typography.Text>
                 </div>
               ),
             },
@@ -558,7 +536,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
               key: "split",
               label: (
                 <span className="rp-tab-item">
-                  <span className="rp-tab-title">{t("layoutSplit")}</span>
+                  <span className="rp-tab-title"><ScissorOutlined />{t("layoutSplit")}</span>
                   <span className="rp-tab-sub">{t("tabSplitSub")}</span>
                 </span>
               ),
@@ -581,7 +559,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
               key: "html",
               label: (
                 <span className="rp-tab-item">
-                  <span className="rp-tab-title">{t("tabHtml")}</span>
+                  <span className="rp-tab-title"><FileTextOutlined />{t("tabHtml")}</span>
                   <span className="rp-tab-sub">AVIF · WebP · JPEG</span>
                 </span>
               ),
@@ -591,14 +569,16 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           ]}
         />
 
-        <div data-testid="convert-btn" className="rp-cta-wrap">
+        <div data-testid="convert-btn" className="rp-cta-wrap" hidden={!file}>
           <Button
-            type="primary"
+            type={phase === "done" ? "default" : "primary"}
             size="large"
             block
+            icon={toolTab === "html" ? (html.zip ? <FileZipOutlined /> : <FileTextOutlined />)
+              : toolTab === "split" ? <ScissorOutlined /> : device === "tablet" ? <TabletOutlined /> : <MobileOutlined />}
             loading={phase === "busy"}
             onClick={() => onConvert()}
-            disabled={(!file && phase !== "error") || splitSkipError}
+            disabled={!file || splitSkipError}
           >
             {phase === "busy"
               ? `${t("converting")}…`
@@ -639,7 +619,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
         {phase === "done" && result && (
           <div className="rp-result-card">
             <div className="rp-result-head">
-              <div className="rp-result-info">
+              <div className="rp-result-info" role="status">
                 <CheckCircleFilled className="rp-result-check" />
                 <div>
                   <div className="rp-result-title">{t("resultTitle")}</div>

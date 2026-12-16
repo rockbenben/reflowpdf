@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF a HTML",
+    "choosePdf": "Elegir PDF",
+    "htmlOutput": "Exportar como",
     "htmlFormat": "Formato de imagen",
     "htmlWidth": "Ancho de página",
     "htmlQuality": "Calidad",
+    "htmlBookmarks": "Crear un índice a partir de los marcadores del PDF",
     "htmlToc": "Índice",
     "htmlSingle": "Un archivo HTML",
     "htmlExport": "Exportar {format}",

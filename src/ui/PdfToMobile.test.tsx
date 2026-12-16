@@ -64,7 +64,6 @@ describe("PdfToMobile", () => {
     pickFile();
     if (mode === "split") fireEvent.click(screen.getByText(zh.layoutSplit));
     if (mode === "tablet") {
-      fireEvent.click(screen.getByText(zh.advanced));
       fireEvent.click(await screen.findByText(zh.deviceTablet));
     }
     fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
@@ -125,10 +124,12 @@ describe("PdfToMobile", () => {
     fireEvent.click(screen.getByText("ZIP"));
     expect(screen.queryByTestId("download-btn")).toBeNull();
     fireEvent.click(screen.getByText("WebP"));
-    fireEvent.click(screen.getByRole("switch", { name: zh.htmlToc }));
+    fireEvent.change(screen.getByRole("spinbutton", { name: zh.htmlQuality }), { target: { value: "72" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: zh.htmlWidth }), { target: { value: "1050" } });
+    fireEvent.click(screen.getByRole("switch", { name: zh.htmlBookmarks }));
     fireEvent.click(run);
     const download = await screen.findByTestId("download-btn");
-    expect(exportHtml.mock.calls[1][1]).toMatchObject({ format: "webp", bookmarks: false, zip: true });
+    expect(exportHtml.mock.calls[1][1]).toMatchObject({ format: "webp", bookmarks: false, zip: true, quality: 72, width: 1050 });
     expect(document.querySelector("iframe")).toBeNull();
     fireEvent.click(download.querySelector("button")!);
     expect(saveAs).toHaveBeenLastCalledWith("blob:mock", "doc.zip");
@@ -139,6 +140,8 @@ describe("PdfToMobile", () => {
     render(<PdfToMobile convert={vi.fn()} />);
     expect(screen.getByText(zh.title)).toBeTruthy();
     expect(screen.getByText(zh.dragHint)).toBeTruthy();
+    expect(screen.getByText(zh.choosePdf)).toBeTruthy();
+    expect(screen.getByTestId("convert-btn").hidden).toBe(true);
     const btn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
   });
@@ -379,6 +382,23 @@ describe("PdfToMobile", () => {
     expect(await screen.findByText(zh.settingsChanged)).toBeTruthy();
   });
 
+  it("shows reflow controls only when relevant and preserves them across tabs", async () => {
+    const convert = vi.fn().mockResolvedValue(PDF);
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+    expect(screen.queryByRole("switch", { name: zh.trimMargins })).toBeNull();
+    fireEvent.click(screen.getByText(zh.layoutReflow));
+    fireEvent.click(screen.getByRole("switch", { name: zh.trimMargins }));
+    fireEvent.click(screen.getByText(zh.tabHtml));
+    fireEvent.click(screen.getByText(zh.tabAuto));
+    expect(screen.getByRole("switch", { name: zh.trimMargins }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
+    await screen.findByTestId("download-btn");
+    expect(convert).toHaveBeenCalledWith(expect.any(Uint8Array), expect.objectContaining({
+      layout: "reflow", trimMargins: false,
+    }));
+  });
+
   it("names the output after the target device, so a tablet run is not called a phone PDF", async () => {
     const convert = vi.fn().mockResolvedValue(PDF);
     const user = userEvent.setup();
@@ -389,7 +409,6 @@ describe("PdfToMobile", () => {
     expect(screen.getByTestId("convert-btn").textContent).toContain(zh.convert);
 
     // switch the target device to tablet
-    await user.click(screen.getByText(zh.advanced));
     await user.click(screen.getByText(zh.deviceTablet));
     expect(screen.getByTestId("convert-btn").textContent).toContain(zh.convertTablet);
 
@@ -438,7 +457,7 @@ describe("PdfToMobile", () => {
 
     await user.click(screen.getByText(zh.layoutSplit));
     expect(screen.getByTestId("split-editor")).toBeTruthy();
-    expect(screen.queryByText(zh.advanced)).toBeNull();
+    expect(screen.queryByText(zh.deviceTablet)).toBeNull();
 
     // Expand advanced split options and verify custom order is passed to the engine
     await user.click(screen.getByText(zh.splitAdvanced));

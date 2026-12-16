@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF إلى HTML",
+    "choosePdf": "اختيار PDF",
+    "htmlOutput": "صيغة التصدير",
     "htmlFormat": "صيغة الصور",
     "htmlWidth": "عرض الصفحة",
     "htmlQuality": "الجودة",
+    "htmlBookmarks": "إنشاء فهرس من إشارات PDF المرجعية",
     "htmlToc": "الفهرس",
     "htmlSingle": "ملف HTML واحد",
     "htmlExport": "تصدير {format}",

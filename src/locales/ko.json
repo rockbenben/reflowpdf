@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF를 HTML로",
+    "choosePdf": "PDF 선택",
+    "htmlOutput": "내보내기 형식",
     "htmlFormat": "이미지 형식",
     "htmlWidth": "페이지 너비",
     "htmlQuality": "화질",
+    "htmlBookmarks": "PDF 책갈피로 목차 만들기",
     "htmlToc": "목차",
     "htmlSingle": "단일 HTML 파일",
     "htmlExport": "{format} 내보내기",

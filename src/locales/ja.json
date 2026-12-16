@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF から HTML",
+    "choosePdf": "PDF を選択",
+    "htmlOutput": "出力形式",
     "htmlFormat": "画像形式",
     "htmlWidth": "ページ幅",
     "htmlQuality": "画質",
+    "htmlBookmarks": "PDF のしおりから目次を作成",
     "htmlToc": "目次",
     "htmlSingle": "単一の HTML ファイル",
     "htmlExport": "{format} を出力",

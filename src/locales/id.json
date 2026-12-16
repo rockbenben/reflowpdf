@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF ke HTML",
+    "choosePdf": "Pilih PDF",
+    "htmlOutput": "Format ekspor",
     "htmlFormat": "Format gambar",
     "htmlWidth": "Lebar halaman",
     "htmlQuality": "Kualitas",
+    "htmlBookmarks": "Buat daftar isi dari markah PDF",
     "htmlToc": "Daftar isi",
     "htmlSingle": "Satu file HTML",
     "htmlExport": "Ekspor {format}",

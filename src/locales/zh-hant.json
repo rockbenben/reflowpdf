@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF 轉 HTML",
+    "choosePdf": "選擇 PDF",
+    "htmlOutput": "匯出方式",
     "htmlFormat": "圖片格式",
     "htmlWidth": "頁面寬度",
     "htmlQuality": "圖片品質",
+    "htmlBookmarks": "使用 PDF 書籤產生目錄",
     "htmlToc": "目錄",
     "htmlSingle": "單一 HTML 檔案",
     "htmlExport": "匯出 {format}",

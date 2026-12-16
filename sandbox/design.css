@@ -343,9 +343,9 @@ body {
 
 /* ---- two-state file zone --------------------------------------------- */
 .rp-dragger .ant-upload-drag {
-  border: 1.5px dashed var(--line);
+  border: 1.5px dashed color-mix(in srgb, var(--lens) 45%, var(--panel));
   border-radius: 14px;
-  background: linear-gradient(180deg, var(--bg) 0%, var(--panel) 100%);
+  background: var(--bg);
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -356,10 +356,49 @@ body {
 
 .rp-drop-inner {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
+  text-align: start;
+  gap: 20px;
+  padding: 6px clamp(14px, 4cqi, 36px);
+}
+
+.rp-drop-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.rp-pick-file {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  color: var(--panel);
+  background: var(--lens);
+  font-weight: 600;
+  box-shadow: var(--lift-md);
+}
+
+.rp-dragger .ant-upload-drag:focus-within {
+  outline: 2px solid var(--lens);
+  outline-offset: 3px;
+}
+
+@container converter (width < 620px) {
+  .rp-drop-inner {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 12px;
+    padding-block: 0;
+  }
+
+  .rp-drop-inner .rp-drop-diagram { display: none; }
+  .rp-pick-file { width: min(100%, 240px); }
 }
 
 .rp-drop-diagram {
@@ -451,7 +490,8 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: none;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 /* ---- top-level mode tabs --------------------------------------------- */
@@ -481,7 +521,7 @@ body {
 
 .rp-converter .rp-mode-tabs .ant-tabs-nav .ant-tabs-tab {
   margin: 0;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-radius: 9px;
   min-inline-size: 0;
   justify-content: center;
@@ -528,7 +568,7 @@ body {
 }
 
 .rp-tab-sub {
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 400;
   color: var(--muted);
   line-height: 1.3;
@@ -677,16 +717,6 @@ body {
 }
 
 /* ---- active mode detail callout -------------------------------------- */
-.rp-mode-detail {
-  padding: 11px 14px;
-  border-radius: 10px;
-  background: var(--bg);
-  border: 1px solid var(--line-2);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .rp-desc {
   font-size: 13.5px !important;
   color: var(--graphite-2) !important;
@@ -696,12 +726,102 @@ body {
 }
 
 .rp-note {
-  font-size: 12px !important;
+  font-size: 12.5px !important;
   color: var(--muted) !important;
-  border-inline-start: 2px solid var(--line);
-  padding-inline-start: 9px;
-  margin: 0 !important;
-  line-height: 1.45;
+  line-height: 1.5;
+}
+
+.rp-layout-head,
+.rp-device,
+.rp-html-footer,
+.rp-switch,
+.rp-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rp-layout-head,
+.rp-html-footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.rp-device {
+  color: var(--graphite-2);
+  font-size: 13px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.rp-html-grid,
+.rp-reflow-knobs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px 32px;
+}
+
+.rp-reflow-knobs {
+  grid-template-columns: minmax(140px, 1fr) minmax(180px, 1.4fr) minmax(120px, 1fr);
+  align-items: center;
+  padding: 14px;
+  background: var(--bg);
+  border-radius: 10px;
+}
+
+.rp-setting {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.rp-setting > span:first-child {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.rp-setting-row > :first-child { flex: 1; min-width: 0; }
+.rp-setting-row .ant-input-number { width: 106px; }
+.rp-setting-row .ant-slider { margin-inline: 8px; }
+.rp-html-footer { padding-top: 16px; border-top: 1px solid var(--line-2); }
+.rp-switch { cursor: pointer; font-size: 14px; }
+
+.rp-device .ant-segmented,
+.rp-setting .ant-segmented { max-width: 100%; }
+
+.rp-device .ant-segmented-item-label,
+.rp-setting .ant-segmented-item-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: 100%;
+  line-height: 1.35;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+.rp-setting .ant-segmented-group,
+.rp-device .ant-segmented-group { align-items: stretch; }
+
+@container converter (width < 700px) {
+  .rp-html-grid, .rp-reflow-knobs { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .rp-layout-head { flex-direction: column-reverse; align-items: stretch; }
+  .rp-device { justify-content: space-between; }
+  .rp-setting-row { gap: 6px; }
+  .rp-setting-row .ant-input-number { width: 96px; }
+  .rp-setting-row .ant-segmented-item-label { font-size: 13px; padding-inline: 2px; }
+  .rp-converter .rp-mode-cards.ant-segmented .ant-segmented-item-label { padding: 10px; }
+  .rp-mode-card { gap: 3px; }
+}
+
+@container converter (width < 284px) {
+  .rp-setting-row:has(.ant-segmented) { flex-direction: column; align-items: stretch; }
+  .rp-setting-row:has(.ant-segmented) .ant-input-number { width: 100%; }
 }
 
 /* ---- advanced options collapse --------------------------------------- */
@@ -714,46 +834,8 @@ body {
   color: var(--graphite-2) !important;
 }
 
-.rp-adv-summary {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--muted);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  padding: 2px 8px;
-  border-radius: 9999px;
-}
-
-.rp-adv-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--bg);
-  border: 1px solid var(--line-2);
-}
-
-.rp-reflow-knobs {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-.rp-col-select {
-  min-width: 160px;
-  width: auto;
-  max-width: 100%;
-}
-
-.rp-font-slider {
-  max-width: 340px;
-}
-
 /* ---- primary CTA & busy/result cards --------------------------------- */
-.rp-cta-wrap .ant-btn-primary {
+.rp-cta-wrap .ant-btn {
   font-family: var(--disp);
   font-size: 16px;
   letter-spacing: 0.01em;
@@ -828,6 +910,28 @@ body {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+@container converter (width < 580px) {
+  .rp-result-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+  }
+
+  .rp-result-actions > div {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .rp-result-actions .ant-btn, .rp-cta-wrap .ant-btn {
+    width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 44px;
+    padding: 8px;
+    overflow-wrap: anywhere;
+  }
 }
 
 .rp-preview {
@@ -1627,6 +1731,9 @@ body {
   .rp-converter .rp-mode-tabs .ant-tabs-nav .ant-tabs-tab {
     padding: 8px 2px;
   }
+
+  .rp-tab-title { flex-direction: column; font-size: 13px; }
+  .rp-tab-title .anticon { font-size: 17px; }
 
   .rp-tab-sub {
     display: none;

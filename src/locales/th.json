@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF เป็น HTML",
+    "choosePdf": "เลือก PDF",
+    "htmlOutput": "รูปแบบส่งออก",
     "htmlFormat": "รูปแบบภาพ",
     "htmlWidth": "ความกว้างหน้า",
     "htmlQuality": "คุณภาพ",
+    "htmlBookmarks": "สร้างสารบัญจากบุ๊กมาร์ก PDF",
     "htmlToc": "สารบัญ",
     "htmlSingle": "ไฟล์ HTML เดียว",
     "htmlExport": "ส่งออก {format}",

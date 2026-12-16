@@ -1,9 +1,12 @@
 {
   "ui": {
     "tabHtml": "PDF en HTML",
+    "choosePdf": "Choisir un PDF",
+    "htmlOutput": "Exporter en",
     "htmlFormat": "Format d’image",
     "htmlWidth": "Largeur de page",
     "htmlQuality": "Qualité",
+    "htmlBookmarks": "Créer un sommaire à partir des signets du PDF",
     "htmlToc": "Sommaire",
     "htmlSingle": "Fichier HTML unique",
     "htmlExport": "Exporter en {format}",
