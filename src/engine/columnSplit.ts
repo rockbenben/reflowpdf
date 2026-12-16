@@ -29,6 +29,8 @@ export interface SplitLayout {
   overlapPt?: number;
   /** Zero-based source columns in output order. A full permutation overrides legacy direction flags. */
   columnOrder?: number[];
+  /** Zero-based source tiles (row * columns + column) in output order. Overrides column order. */
+  tileOrder?: number[];
   /** Right-to-left column reading order. Default: false. */
   rtl?: boolean;
   /**
@@ -71,26 +73,24 @@ export function splitTiles(opts: SplitLayout, pageNum1: number, sideW: number, s
   const nCols = colCuts.length - 1;
   const nRows = rowCuts.length - 1;
   const ov = Math.min(72, Math.max(0, Number.isFinite(opts.overlapPt) ? opts.overlapPt! : 0));
-  const colOrder = buildColumnOrder(nCols, { ...opts, pageNum1 });
-
   const tiles: Array<{ bounds: Bounds; core: Bounds }> = [];
-  for (const i of colOrder) {
-    for (let j = 0; j < nRows; j++) {
-      const u0 = sideW > 0 ? Math.max(0, colCuts[i] - (i > 0 ? ov / 2 / sideW : 0)) : colCuts[i];
-      const u1 =
-        sideW > 0
-          ? Math.min(1, colCuts[i + 1] + (i < nCols - 1 ? ov / 2 / sideW : 0))
-          : colCuts[i + 1];
-      const v0 = sideH > 0 ? Math.max(0, rowCuts[j] - (j > 0 ? ov / 2 / sideH : 0)) : rowCuts[j];
-      const v1 =
-        sideH > 0
-          ? Math.min(1, rowCuts[j + 1] + (j < nRows - 1 ? ov / 2 / sideH : 0))
-          : rowCuts[j + 1];
-      tiles.push({
-        bounds: [u0, u1, v0, v1],
-        core: [colCuts[i], colCuts[i + 1], rowCuts[j], rowCuts[j + 1]],
-      });
-    }
+  for (const id of buildTileOrder(nCols, nRows, opts, pageNum1)) {
+    const i = id % nCols;
+    const j = Math.floor(id / nCols);
+    const u0 = sideW > 0 ? Math.max(0, colCuts[i] - (i > 0 ? ov / 2 / sideW : 0)) : colCuts[i];
+    const u1 =
+      sideW > 0
+        ? Math.min(1, colCuts[i + 1] + (i < nCols - 1 ? ov / 2 / sideW : 0))
+        : colCuts[i + 1];
+    const v0 = sideH > 0 ? Math.max(0, rowCuts[j] - (j > 0 ? ov / 2 / sideH : 0)) : rowCuts[j];
+    const v1 =
+      sideH > 0
+        ? Math.min(1, rowCuts[j + 1] + (j < nRows - 1 ? ov / 2 / sideH : 0))
+        : rowCuts[j + 1];
+    tiles.push({
+      bounds: [u0, u1, v0, v1],
+      core: [colCuts[i], colCuts[i + 1], rowCuts[j], rowCuts[j + 1]],
+    });
   }
   return tiles;
 }
@@ -157,6 +157,14 @@ export function buildColumnOrder(
     order.unshift(last);
   }
   return order;
+}
+
+/** Stable visual IDs run left to right across each row, independently of output order. */
+export function buildTileOrder(columns: number, rows: number, layout: SplitLayout, pageNum1: number): number[] {
+  if (validOrder(layout.tileOrder, columns * rows)) return layout.tileOrder.slice();
+  return buildColumnOrder(columns, { ...layout, pageNum1 }).flatMap(column =>
+    Array.from({ length: rows }, (_, row) => row * columns + column),
+  );
 }
 
 /**
@@ -471,9 +479,11 @@ export async function splitPdfColumns(
     const split: SplitPage = { tiles: output };
     // A page-start bookmark follows the first output panel, including custom brochure layouts.
     const count = sanitizeCuts(layout.colCuts, layout.columns ?? 3).length - 1;
-    const coverFirst = validOrder(layout.columnOrder, count)
-      ? layout.columnOrder[0] !== 0
-      : layout.oddLastColFirst && (n + 1) % 2 === 1 && count > 1;
+    const coverFirst = validOrder(layout.tileOrder, tiles.length)
+      ? layout.tileOrder[0] !== 0
+      : validOrder(layout.columnOrder, count)
+        ? layout.columnOrder[0] !== 0
+        : layout.oddLastColFirst && (n + 1) % 2 === 1 && count > 1;
     if (coverFirst) {
       const { x, y, width, height } = box;
       split.cover = {

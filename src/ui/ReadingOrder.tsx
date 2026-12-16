@@ -1,10 +1,34 @@
 import { useId, useRef, useState, type PointerEvent } from "react";
 import { HolderOutlined } from "@ant-design/icons";
 import { Radio } from "antd";
-import { buildColumnOrder, type SplitLayout } from "../engine/columnSplit.js";
+import { buildTileOrder, type SplitLayout } from "../engine/columnSplit.js";
 import type { Messages } from "./messages.js";
 
-export const columnName = (column: number) => String.fromCharCode(65 + column);
+type Layout = Required<SplitLayout>;
+
+export function tileName(id: number, { columns, rows }: Layout) {
+  const letter = String.fromCharCode(65 + id % columns);
+  return rows === 1 ? letter : letter + (Math.floor(id / columns) + 1);
+}
+
+export function customOrder(layout: Layout) {
+  return layout.rows === 1 ? layout.columnOrder : layout.tileOrder;
+}
+
+// Preserve existing coordinates when the grid changes. New tiles follow in column order.
+export function resizeOrder(previous: Layout, next: Layout): Layout {
+  if (previous.columns === next.columns && previous.rows === next.rows) return next;
+  if (!customOrder(previous).length) return next;
+  const { columns, rows } = next;
+  const order = new Set<number>();
+  for (const id of customOrder(previous)) {
+    const column = id % previous.columns;
+    const row = Math.floor(id / previous.columns);
+    if (column < columns && row < rows) order.add(row * columns + column);
+  }
+  for (const id of buildTileOrder(columns, rows, {}, 1)) order.add(id);
+  return { ...next, columnOrder: rows === 1 ? [...order] : [], tileOrder: rows > 1 ? [...order] : [] };
+}
 
 interface Props {
   value: Required<SplitLayout>;
@@ -14,16 +38,20 @@ interface Props {
 
 export function ReadingOrder({ value, messages: m, onChange }: Props) {
   const hint = useId();
-  const mode = value.columnOrder.length ? "custom" : value.rtl ? "rtl" : "ltr";
-  const order = buildColumnOrder(value.columns, { ...value, pageNum1: 1 });
+  const mode = customOrder(value).length ? "custom" : value.rtl && value.columns > 1 ? "rtl" : "ltr";
+  const order = buildTileOrder(value.columns, value.rows, value, 1);
   const [selected, setSelected] = useState<number | null>(null);
-  const [motion, setMotion] = useState<{ column: number; dx: number; dy: number; target: number } | null>(null);
+  const [motion, setMotion] = useState<{ id: number; dx: number; dy: number; target: number } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
 
-  function change(columnOrder: number[], rtl = false) {
+  function change(next: number[], rtl = false) {
     setSelected(null);
-    onChange({ ...value, rtl, oddLastColFirst: false, columnOrder });
+    onChange({
+      ...value, rtl, oddLastColFirst: false,
+      columnOrder: value.rows === 1 ? next : [],
+      tileOrder: value.rows > 1 ? next : [],
+    });
   }
 
   function move(from: number, to: number) {
@@ -33,7 +61,7 @@ export function ReadingOrder({ value, messages: m, onChange }: Props) {
     change(next);
   }
 
-  function dragOver(e: PointerEvent<HTMLButtonElement>, column: number) {
+  function dragOver(e: PointerEvent<HTMLButtonElement>, id: number) {
     const start = drag.current;
     if (!start || start.id !== e.pointerId || !e.currentTarget.hasPointerCapture?.(e.pointerId)) return;
     const dx = e.clientX - start.x;
@@ -51,7 +79,7 @@ export function ReadingOrder({ value, messages: m, onChange }: Props) {
         distance = d;
       }
     });
-    setMotion({ column, dx, dy, target: closest });
+    setMotion({ id, dx, dy, target: closest });
   }
 
   return (
@@ -62,8 +90,8 @@ export function ReadingOrder({ value, messages: m, onChange }: Props) {
         value={mode}
         optionType="button"
         options={[
-          { value: "ltr", label: m.splitLtr },
-          { value: "rtl", label: m.splitRtl },
+          { value: "ltr", label: value.columns === 1 ? m.splitDefault : m.splitLtr },
+          ...(value.columns === 1 ? [] : [{ value: "rtl", label: m.splitRtl }]),
           { value: "custom", label: m.splitCustom },
         ]}
         onChange={e => change(e.target.value === "custom" ? order : [], e.target.value === "rtl")}
@@ -71,11 +99,11 @@ export function ReadingOrder({ value, messages: m, onChange }: Props) {
       {mode === "custom" && (
         <>
           <div ref={list} className="rp-order-list" dir="ltr" aria-live="polite">
-            {order.map((column, i) => (
-              <span key={column} data-target={motion?.target === i}>
+            {order.map((id, i) => (
+              <span key={id} data-target={motion?.target === i}>
                 <button
                   type="button"
-                  style={motion?.column === column ? { transform: `translate(${motion.dx}px, ${motion.dy}px)` } : undefined}
+                  style={motion?.id === id ? { transform: `translate(${motion.dx}px, ${motion.dy}px)` } : undefined}
                   aria-describedby={hint}
                   aria-pressed={selected === i}
                   onKeyDown={e => {
@@ -95,7 +123,7 @@ export function ReadingOrder({ value, messages: m, onChange }: Props) {
                     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
                     e.currentTarget.setPointerCapture?.(e.pointerId);
                   }}
-                  onPointerMove={e => dragOver(e, column)}
+                  onPointerMove={e => dragOver(e, id)}
                   onPointerUp={e => {
                     if (drag.current?.id !== e.pointerId || !motion) return;
                     setMotion(null);
@@ -104,12 +132,12 @@ export function ReadingOrder({ value, messages: m, onChange }: Props) {
                   onLostPointerCapture={() => setMotion(null)}
                 >
                   <HolderOutlined aria-hidden="true" />
-                  {columnName(column)}
+                  {tileName(id, value)}
                 </button>
               </span>
             ))}
           </div>
-          <span id={hint} className="rp-order-hint">{m.splitMoveHint}</span>
+          <span id={hint} className="rp-order-hint">{value.rows > 1 ? m.splitTileHint : m.splitMoveHint}</span>
         </>
       )}
     </div>

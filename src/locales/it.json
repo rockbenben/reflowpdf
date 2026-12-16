@@ -88,6 +88,8 @@
     "splitRtl": "Da destra",
     "splitCustom": "Personalizzato",
     "splitMoveHint": "Trascina la colonna, tocca la colonna e la destinazione o usa le frecce sinistra e destra.",
+    "splitTileHint": "Trascina un blocco, tocca il blocco e la destinazione o usa le frecce sinistra e destra.",
+    "splitTileLegend": "Le lettere indicano le colonne e i numeri le righe. A1 è in alto a sinistra.",
     "splitOrderHint": "Le colonne A, B, C… partono da sinistra e si leggono dall’alto in basso.",
     "splitOverlapHint": "Ogni lato del taglio interno riceve metà della sovrapposizione. Imposta 0 per disattivarla.",
     "splitSkipHint": "Usa i numeri originali. 1, 8-9 mantiene intere le pagine 1, 8 e 9.",

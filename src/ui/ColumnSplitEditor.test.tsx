@@ -43,6 +43,29 @@ afterEach(() => {
   getTextContent.mockReset();
 });
 
+it("moves individual tiles, preserves coordinates on resize and returns to single columns", () => {
+  const props = { file: null, messages: en, onChange: vi.fn() };
+  const { rerender } = render(<ColumnSplitEditor {...props} value={DEFAULT_SPLIT_CONFIG} />);
+  const update = () => rerender(<ColumnSplitEditor {...props} value={props.onChange.mock.lastCall![0]} />);
+  const labels = () => Array.from(document.querySelectorAll(".rp-order-list button"), b => b.textContent);
+  fireEvent.click(screen.getByText(en.splitPreset2x2));
+  update();
+  fireEvent.click(screen.getByText(en.splitCustom));
+  update();
+  expect(labels()).toEqual(["A1", "A2", "B1", "B2"]);
+  fireEvent.keyDown(screen.getByRole("button", { name: "B1" }), { key: "ArrowLeft" });
+  update();
+  expect(labels()).toEqual(["A1", "B1", "A2", "B2"]);
+  expect(props.onChange.mock.lastCall![0].tileOrder).toEqual([0, 1, 2, 3]);
+  fireEvent.change(screen.getByLabelText(en.splitColumns), { target: { value: "3" } });
+  update();
+  expect(labels()).toEqual(["A1", "B1", "A2", "B2", "C1", "C2"]);
+  fireEvent.click(screen.getByText(en.splitPreset3));
+  update();
+  expect(labels()).toEqual(["A", "B", "C"]);
+  expect(props.onChange.mock.lastCall![0].tileOrder).toEqual([]);
+});
+
 it("keeps a custom reading order local to the odd-page layout", async () => {
   const file = Object.assign(new File([], "paper.pdf"), { arrayBuffer: async () => new ArrayBuffer(0) });
   const props = { file, messages: en, onChange: vi.fn() };

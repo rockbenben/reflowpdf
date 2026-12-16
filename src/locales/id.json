@@ -88,6 +88,8 @@
     "splitRtl": "Kanan ke kiri",
     "splitCustom": "Kustom",
     "splitMoveHint": "Seret kolom, ketuk kolom lalu tujuannya, atau gunakan tombol panah kiri dan kanan.",
+    "splitTileHint": "Seret blok, ketuk blok lalu tujuannya, atau gunakan tombol panah kiri dan kanan.",
+    "splitTileLegend": "Huruf menunjukkan kolom dan angka menunjukkan baris. A1 berada di kiri atas.",
     "splitOrderHint": "Kolom A, B, C… dimulai dari kiri dan dibaca dari atas ke bawah.",
     "splitOverlapHint": "Setiap sisi potongan dalam mendapat separuh tumpang tindih. Gunakan 0 untuk menonaktifkannya.",
     "splitSkipHint": "Gunakan nomor halaman asli. 1, 8-9 mempertahankan halaman 1, 8 dan 9 secara utuh.",

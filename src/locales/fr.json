@@ -88,6 +88,8 @@
     "splitRtl": "Droite à gauche",
     "splitCustom": "Personnalisé",
     "splitMoveHint": "Faites glisser une colonne, touchez-la puis sa destination ou utilisez les flèches gauche et droite.",
+    "splitTileHint": "Faites glisser un bloc, touchez-le puis sa destination ou utilisez les flèches gauche et droite.",
+    "splitTileLegend": "Les lettres indiquent les colonnes et les chiffres les lignes. A1 est en haut à gauche.",
     "splitOrderHint": "Les colonnes A, B, C… partent de la gauche et se lisent de haut en bas.",
     "splitOverlapHint": "Chaque côté d’une coupe intérieure reçoit la moitié du chevauchement. 0 le désactive.",
     "splitSkipHint": "Utilisez les numéros du PDF d’origine. 1, 8-9 garde les pages 1, 8 et 9 entières.",

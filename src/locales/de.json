@@ -88,6 +88,8 @@
     "splitRtl": "Rechts nach links",
     "splitCustom": "Eigene Reihenfolge",
     "splitMoveHint": "Spalte ziehen, Spalte und Ziel antippen oder die Pfeiltasten links und rechts verwenden.",
+    "splitTileHint": "Blöcke ziehen, Block und Ziel antippen oder die Pfeiltasten links und rechts verwenden.",
+    "splitTileLegend": "Buchstaben bezeichnen Spalten, Zahlen die Zeilen. A1 liegt oben links.",
     "splitOrderHint": "Die Spalten A, B, C… beginnen links und werden von oben nach unten gelesen.",
     "splitOverlapHint": "Jede Seite einer inneren Schnittlinie erhält die halbe Überlappung. 0 schaltet sie aus.",
     "splitSkipHint": "Originalseiten angeben. 1, 8-9 lässt die Seiten 1, 8 und 9 ungeteilt.",

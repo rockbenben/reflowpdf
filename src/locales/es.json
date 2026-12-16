@@ -88,6 +88,8 @@
     "splitRtl": "De derecha a izquierda",
     "splitCustom": "Personalizado",
     "splitMoveHint": "Arrastra una columna, toca la columna y su destino o usa las flechas izquierda y derecha.",
+    "splitTileHint": "Arrastra los bloques, toca un bloque y su destino o usa las flechas izquierda y derecha.",
+    "splitTileLegend": "Las letras indican columnas y los números, filas. A1 está arriba a la izquierda.",
     "splitOrderHint": "Las columnas A, B, C… empiezan a la izquierda y se leen de arriba abajo.",
     "splitOverlapHint": "Cada lado del corte interior recibe la mitad del solape. Usa 0 para desactivarlo.",
     "splitSkipHint": "Usa la numeración original. 1, 8-9 conserva enteras las páginas 1, 8 y 9.",

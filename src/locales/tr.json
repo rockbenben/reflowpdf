@@ -88,6 +88,8 @@
     "splitRtl": "Sağdan sola",
     "splitCustom": "Özel",
     "splitMoveHint": "Sütunu sürükleyin, sütuna ve hedefe dokunun veya sol ve sağ ok tuşlarını kullanın.",
+    "splitTileHint": "Bloğu sürükleyin, bloğa ve hedefe dokunun veya sol ve sağ ok tuşlarını kullanın.",
+    "splitTileLegend": "Harfler sütunları, sayılar satırları gösterir. A1 sol üsttedir.",
     "splitOrderHint": "A, B, C… sütunları soldan başlar ve yukarıdan aşağıya okunur.",
     "splitOverlapHint": "İç kesimin iki tarafına da örtüşmenin yarısı eklenir. 0 ile kapatılır.",
     "splitSkipHint": "Orijinal sayfa numaralarını kullanın. 1, 8-9 girerseniz 1, 8 ve 9. sayfalar bölünmez.",

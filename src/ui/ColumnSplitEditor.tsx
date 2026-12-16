@@ -2,7 +2,7 @@ import { useCallback, useContext, useId, useEffect, useLayoutEffect, useMemo, us
 import { Alert, Button, Collapse, ConfigProvider, Input, InputNumber, Space, Typography } from "antd";
 import { AimOutlined, LeftOutlined, ReloadOutlined, RightOutlined } from "@ant-design/icons";
 import {
-  buildColumnOrder,
+  buildTileOrder,
   detectColumnCuts,
   evenCuts,
   parsePageRanges,
@@ -11,7 +11,7 @@ import {
   type SplitLayout,
 } from "../engine/columnSplit.js";
 import type { TextItem } from "../engine/segment.js";
-import { ReadingOrder, columnName } from "./ReadingOrder.js";
+import { ReadingOrder, customOrder, resizeOrder, tileName } from "./ReadingOrder.js";
 import { SplitLayouts, type LayoutRule } from "./SplitLayouts.js";
 import { formatMessage, type Messages } from "./messages.js";
 
@@ -31,6 +31,7 @@ export const DEFAULT_SPLIT_CONFIG: ColumnSplitConfig = {
   rtl: false,
   oddLastColFirst: false,
   columnOrder: [],
+  tileOrder: [],
 };
 
 export interface ColumnSplitEditorProps {
@@ -72,34 +73,30 @@ const SPLIT_PRESETS: Array<{
 function tileBadges(value: Required<SplitLayout>, pageNo: number) {
   const nCols = Math.max(1, value.colCuts.length - 1);
   const nRows = Math.max(1, value.rowCuts.length - 1);
-  const colOrder = buildColumnOrder(nCols, { ...value, pageNum1: pageNo });
-  const out: Array<{ column: number; order: number; leftPct: number; topPct: number; width: number; height: number }> = [];
-  let order = 1;
-  for (const c of colOrder) {
-    for (let r = 0; r < nRows; r++) {
-      out.push({
-        column: c,
-        order: order++,
-        width: (value.colCuts[c + 1] - value.colCuts[c]) * 100,
-        height: (value.rowCuts[r + 1] - value.rowCuts[r]) * 100,
-        leftPct: value.colCuts[c] * 100,
-        topPct: value.rowCuts[r] * 100,
-      });
-    }
-  }
-  return out;
+  return buildTileOrder(nCols, nRows, value, pageNo).map((id, index) => {
+    const c = id % nCols;
+    const r = Math.floor(id / nCols);
+    return {
+      id,
+      order: index + 1,
+      width: (value.colCuts[c + 1] - value.colCuts[c]) * 100,
+      height: (value.rowCuts[r + 1] - value.rowCuts[r]) * 100,
+      leftPct: value.colCuts[c] * 100,
+      topPct: value.rowCuts[r] * 100,
+    };
+  });
 }
 
 function SplitDiagram({ layout, page }: { layout: Required<SplitLayout>; page: number }) {
   return (
     <div className="rp-split-schematic-sheet" dir="ltr" aria-hidden="true">
-      {tileBadges(layout, page).map(({ column, order, leftPct, topPct, width, height }) => (
+      {tileBadges(layout, page).map(({ id, order, leftPct, topPct, width, height }) => (
         <span
           key={order}
           className="rp-schematic-tile"
           style={{ left: leftPct + "%", top: topPct + "%", width: width + "%", height: height + "%" }}
         >
-          <b>{layout.columnOrder.length ? columnName(column) : order}</b>
+          <b>{customOrder(layout).length ? tileName(id, layout) : order}</b>
         </span>
       ))}
       {layout.colCuts.slice(1, -1).map((c, i) => (
@@ -153,11 +150,7 @@ export function ColumnSplitEditor({
   const value = active?.layout ?? config;
   const onChange = useCallback(
     (next: Required<SplitLayout>) => {
-      if (next.columnOrder.length && next.columnOrder.length !== next.columns) {
-        const kept = next.columnOrder.filter(c => c < next.columns);
-        const added = Array.from({ length: next.columns - kept.length }, (_, i) => kept.length + i);
-        next = { ...next, columnOrder: [...kept, ...added] };
-      }
+      next = resizeOrder(active?.layout ?? config, next);
       if (!active) commit({ ...config, ...next });
       else commit({ ...config, rules: rules.map((r) => (r === active ? { ...r, layout: next } : r)) });
     },
@@ -477,9 +470,9 @@ export function ColumnSplitEditor({
           </div>
         </div>
 
-        {!preview && value.columns > 1 && (
+        {!preview && value.columns * value.rows > 1 && (
           <ReadingOrder
-            key={pageNo + "-" + value.columns}
+            key={pageNo + "-" + value.columns + "-" + value.rows}
             value={value}
             messages={messages}
             onChange={onChange}
@@ -599,7 +592,7 @@ export function ColumnSplitEditor({
                         className="rp-tile-badge"
                         style={{ left: `${b.leftPct}%`, top: `${b.topPct}%` }}
                       >
-                        {value.columnOrder.length ? columnName(b.column) + " · " : ""}{b.order}
+                        {customOrder(value).length ? tileName(b.id, value) + " · " : ""}{b.order}
                       </span>
                     ))}
                     {value.colCuts.map((c, idx) => (
@@ -707,11 +700,12 @@ export function ColumnSplitEditor({
         ) : (
           <div className="rp-split-schematic-wrap">
             <SplitDiagram layout={value} page={1} />
-            {value.columnOrder.length > 0 && (
-              <strong className="rp-order-summary" dir="ltr">{value.columnOrder.map(columnName).join(" → ")}</strong>
+            {customOrder(value).length > 0 && customOrder(value).length <= 16 && (
+              <strong className="rp-order-summary" dir="ltr">{customOrder(value).map(id => tileName(id, value)).join(" → ")}</strong>
             )}
             <Typography.Text type="secondary" className="rp-split-empty-hint">
-              {file ? messages.splitPreviewUnavailable : value.columnOrder.length ? messages.splitOrderHint : messages.splitEmptyHint}
+              {file ? messages.splitPreviewUnavailable : !customOrder(value).length ? messages.splitEmptyHint
+                : value.rows > 1 ? messages.splitTileLegend : messages.splitOrderHint}
             </Typography.Text>
           </div>
         )}

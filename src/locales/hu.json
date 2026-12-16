@@ -88,6 +88,8 @@
     "splitRtl": "Jobbról balra",
     "splitCustom": "Egyéni",
     "splitMoveHint": "Húzza az oszlopot, koppintson rá és a célhelyre, vagy használja a bal és jobb nyílbillentyűt.",
+    "splitTileHint": "Húzza a blokkot, koppintson rá és a célhelyre, vagy használja a bal és jobb nyílbillentyűt.",
+    "splitTileLegend": "A betűk az oszlopokat, a számok a sorokat jelölik. A1 a bal felső sarokban van.",
     "splitOrderHint": "Az A, B, C… oszlopok balról kezdődnek, és felülről lefelé olvashatók.",
     "splitOverlapHint": "A belső vágás mindkét oldalára az átfedés fele kerül. A 0 kikapcsolja.",
     "splitSkipHint": "Az eredeti oldalszámokat adja meg. Az 1, 8-9 egészben hagyja az 1., 8. és 9. oldalt.",

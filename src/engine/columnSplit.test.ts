@@ -5,6 +5,7 @@ import {
   evenCuts,
   parsePageRanges,
   buildColumnOrder,
+  buildTileOrder,
   computeTileBox,
   detectColumnCuts,
   splitPdfColumns,
@@ -31,6 +32,17 @@ describe("parsePageRanges", () => {
     expect(() => parsePageRanges("1, abc")).toThrow();
     expect(() => parsePageRanges("2-4", 3)).toThrow();
     expect(() => parsePageRanges("2,", 3)).toThrow();
+  });
+});
+
+describe("buildTileOrder", () => {
+  it("uses complete tile orders and falls back to the existing column sequence otherwise", () => {
+    const layout = { columnOrder: [2, 0, 1] };
+    for (const tileOrder of [undefined, [0, 1], [1, 2, 3, 4, 5, 5], [0, 1, 2, 3, 4, 6]]) {
+      expect(buildTileOrder(3, 2, { ...layout, tileOrder }, 1)).toEqual([2, 5, 0, 3, 1, 4]);
+    }
+    const custom = [5, 2, 0, 1, 4, 3];
+    expect(buildTileOrder(3, 2, { ...layout, tileOrder: custom }, 1)).toEqual(custom);
   });
 });
 
@@ -137,6 +149,25 @@ describe("splitPdfColumns", () => {
     expect(first.width).toBeCloseTo(310, 3);
     expect(first.y).toBeCloseTo(390, 3); // 1000 * (1 - 0.6) - 10
     expect(first.height).toBeCloseTo(510, 3);
+  });
+
+  it("exports independent cells in arbitrary order without changing other pages", async () => {
+    const src = await createTestPdf(2, 800, 600);
+    const out = await splitPdfColumns(src, {
+      columns: 2, rows: 2,
+      rules: [{ scope: "odd", layout: { columns: 2, rows: 2, tileOrder: [3, 0, 1, 2] } }],
+    });
+    const task = getDocument({ data: out });
+    try {
+      const pdf = await task.promise;
+      const views = await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) =>
+        (await pdf.getPage(i + 1)).view));
+      const a1 = [0, 300, 400, 600], b1 = [400, 300, 800, 600];
+      const a2 = [0, 0, 400, 300], b2 = [400, 0, 800, 300];
+      expect(views).toEqual([b2, a1, b1, a2, a1, a2, b1, b2]);
+    } finally {
+      await task.destroy();
+    }
   });
 
   it("exports custom odd and even columns top to bottom with range and skip overrides", async () => {
@@ -310,7 +341,8 @@ describe("splitPdfColumns", () => {
     { rotation: 0, rtl: false },
     { rotation: 90, rtl: true },
     { rotation: 0, rtl: false, columnOrder: [1, 0] },
-  ])("resolves decimal cuts without moving adjacent destinations %o", async ({ rotation, rtl, columnOrder }) => {
+    { rotation: 90, rtl: false, tileOrder: [3, 1, 0, 2] },
+  ])("resolves decimal cuts without moving adjacent destinations %o", async ({ rotation, rtl, columnOrder, tileOrder }) => {
     const doc = await PDFDocument.create();
     const page = doc.addPage([800, 800]);
     page.setRotation(degrees(rotation));
@@ -321,12 +353,12 @@ describe("splitPdfColumns", () => {
       : { before: dest(439.99, 439.99), cut: dest(440, 440), after: dest(440.01, 440.01) };
     doc.catalog.set(PDFName.of("Dests"), doc.context.obj(destinations));
     const data = await splitPdfColumns(await doc.save(), {
-      colCuts: [0, 0.55, 1], rowCuts: [0, 0.55, 1], rtl, columnOrder,
+      colCuts: [0, 0.55, 1], rowCuts: [0, 0.55, 1], rtl, columnOrder, tileOrder,
     });
     const task = getDocument({ data });
     try {
       const pdf = await task.promise;
-      const expected = rtl || columnOrder ? { before: 2, after: 1, cut: 1 } : { before: 0, after: 3, cut: 3 };
+      const expected = tileOrder ? { before: 2, after: 0, cut: 0 } : rtl || columnOrder ? { before: 2, after: 1, cut: 1 } : { before: 0, after: 3, cut: 3 };
       for (const [key, index] of Object.entries(expected)) {
         const target = await pdf.getDestination(key);
         expect(await pdf.getPageIndex(target![0]), key).toBe(index);

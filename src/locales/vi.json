@@ -88,6 +88,8 @@
     "splitRtl": "Phải sang trái",
     "splitCustom": "Tùy chỉnh",
     "splitMoveHint": "Kéo cột, chạm vào cột rồi vị trí đích hoặc dùng phím mũi tên trái và phải.",
+    "splitTileHint": "Kéo khối, chạm vào khối rồi vị trí đích hoặc dùng phím mũi tên trái và phải.",
+    "splitTileLegend": "Chữ cái chỉ cột và số chỉ hàng. A1 ở góc trên bên trái.",
     "splitOrderHint": "Các cột A, B, C… bắt đầu từ bên trái và được đọc từ trên xuống dưới.",
     "splitOverlapHint": "Mỗi bên đường cắt bên trong được thêm một nửa phần chồng lấp. Đặt 0 để tắt.",
     "splitSkipHint": "Dùng số trang gốc. Nhập 1, 8-9 để giữ nguyên các trang 1, 8 và 9.",
