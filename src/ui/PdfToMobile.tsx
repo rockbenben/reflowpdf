@@ -19,6 +19,7 @@ import {
   DeleteOutlined,
   DownloadOutlined,
   ExportOutlined,
+  FileTextOutlined,
   FilePdfOutlined,
   MobileOutlined,
   SwapOutlined,
@@ -99,7 +100,9 @@ function hasPdfHeader(head: Uint8Array): boolean {
 export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader = true }: PdfToMobileProps) {
   const t = useCallback((k: keyof Messages) => messages[k], [messages]);
 
-  const [file, setFile] = useState<File | null>(null);
+  const [original, setOriginal] = useState<File | null>(null);
+  const [htmlSource, setHtmlSource] = useState<File | null>(null);
+  const file = htmlSource ?? original;
   const [dragOverBar, setDragOverBar] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [pct, setPct] = useState(0);
@@ -107,7 +110,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const [errorKey, setErrorKey] = useState<
     "errEncrypted" | "errGeneric" | "errNoFile" | "errTooLarge" | "errNotPdf" | "errEngine" | null
   >(null);
-  const [result, setResult] = useState<{ url: string; size: number; name: string } | null>(null);
+  const [result, setResult] = useState<{ url: string; blob: Blob; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [toolTab, setToolTab] = useState<"auto" | "split" | "html">("auto");
@@ -169,7 +172,8 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
 
   const handlePickFile = useCallback(
     (picked: File) => {
-      setFile(picked);
+      setOriginal(picked);
+      setHtmlSource(null);
       setDragOverBar(false);
       reset();
       return false; // prevent auto-upload; we process locally
@@ -178,7 +182,8 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   );
 
   const handleRemoveFile = useCallback(() => {
-    setFile(null);
+    setOriginal(null);
+    setHtmlSource(null);
     setDragOverBar(false);
     reset();
   }, [reset]);
@@ -221,8 +226,11 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     }
   };
 
-  const onConvert = useCallback(async () => {
-    if (!file) {
+  const onConvert = useCallback(async (generated?: File) => {
+    // The result shortcut starts immediately, before React renders the HTML tab.
+    const source = generated ?? file;
+    const toHtml = !!generated || toolTab === "html";
+    if (!source) {
       setErrorKey("errNoFile");
       setPhase("error");
       return;
@@ -231,7 +239,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       return;
     }
     // 32-bit wasm heap is limited; reject oversized input before loading it in.
-    if (file.size > 100 * 1024 * 1024) {
+    if (source.size > 100 * 1024 * 1024) {
       setErrorKey("errTooLarge");
       setPhase("error");
       return;
@@ -251,13 +259,15 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       // Reject a file that is not a PDF before the engine is even started: the
       // engine answers an unreadable document by retrying for ever, so the user
       // would otherwise sit in front of a spinner that never ends.
-      const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+      const head = new Uint8Array(await source.slice(0, 1024).arrayBuffer());
+      ac.signal.throwIfAborted();
       if (!hasPdfHeader(head)) {
         setErrorKey("errNotPdf");
         setPhase("error");
         return;
       }
-      const input = new Uint8Array(await file.arrayBuffer());
+      const input = new Uint8Array(await source.arrayBuffer());
+      ac.signal.throwIfAborted();
       const opts: ConvertOptions = {
         layout: effectiveLayout,
         device,
@@ -273,8 +283,8 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           if (code === "noTextLayerFallback") setNotice(t("noticeNoTextLayer"));
         },
       };
-      const base = file.name.replace(/\.pdf$/i, "");
-      const blob = toolTab === "html"
+      const base = source.name.replace(/\.pdf$/i, "");
+      const blob = toHtml
         ? await (await import("../engine/pdfToHtml.js")).pdfToHtml(
             input, html, base, t("htmlToc"), ac.signal,
             (page, total) => opts.onProgress?.({ page, total }),
@@ -284,13 +294,13 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       setPct(100);
       const url = URL.createObjectURL(blob);
       const suffix =
-        toolTab === "html" ? (html.zip ? ".zip" : ".html") :
+        toHtml ? (html.zip ? ".zip" : ".html") :
         toolTab === "split" ? "-split.pdf" : device === "tablet" ? "-tablet.pdf" : "-mobile.pdf";
       const name = base + suffix;
       // Re-converting (e.g. after tweaking a layout option) replaces the result;
       // revoke the previous blob URL so it doesn't leak.
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
-      setResult({ url, size: blob.size, name });
+      setResult({ url, blob, name });
       setPhase("done");
     } catch (e) {
       if (abortRef.current !== ac) return;
@@ -383,6 +393,13 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                 </span>
               </div>
               <div className="rp-file-actions">
+                {htmlSource && (
+                  <Button size="small" icon={<DownloadOutlined />}
+                    aria-label={formatMessage(t("htmlDownload"), { format: "PDF" })}
+                    onClick={() => saveAs(htmlSource, htmlSource.name)}>
+                    PDF
+                  </Button>
+                )}
                 <Upload
                   accept="application/pdf,.pdf"
                   multiple={false}
@@ -412,7 +429,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           className="rp-mode-tabs"
           destroyOnHidden
           activeKey={toolTab}
-          onChange={(k) => changeSetting(() => setToolTab(k as typeof toolTab))}
+          onChange={(k) => changeSetting(() => {
+            setHtmlSource(null);
+            setToolTab(k as typeof toolTab);
+          })}
           items={[
             {
               key: "auto",
@@ -581,7 +601,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
             size="large"
             block
             loading={phase === "busy"}
-            onClick={onConvert}
+            onClick={() => onConvert()}
             disabled={(!file && phase !== "error") || splitSkipError}
           >
             {phase === "busy"
@@ -628,7 +648,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                 <div>
                   <div className="rp-result-title">{t("resultTitle")}</div>
                   <div className="rp-result-sub" dir="ltr">
-                    {result.name} · {fmtFileSize(result.size)}
+                    {result.name} · {fmtFileSize(result.blob.size)}
                   </div>
                 </div>
               </div>
@@ -641,6 +661,20 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                 >
                   {t("openPreview")}
                 </Button>}
+                {toolTab !== "html" && (
+                  <Button
+                    icon={<FileTextOutlined />}
+                    onClick={() => {
+                      const pdf = new File([result.blob], result.name, { type: "application/pdf" });
+                      reset();
+                      setHtmlSource(pdf);
+                      setToolTab("html");
+                      void onConvert(pdf);
+                    }}
+                  >
+                    {formatMessage(t("htmlExport"), { format: html.zip ? "HTML (ZIP)" : "HTML" })}
+                  </Button>
+                )}
                 <div data-testid="download-btn">
                   <Button
                     type="primary"
@@ -654,7 +688,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                       : device === "tablet"
                         ? t("downloadTablet")
                         : t("download")}{" "}
-                    ({fmtFileSize(result.size)})
+                    ({fmtFileSize(result.blob.size)})
                   </Button>
                 </div>
               </div>

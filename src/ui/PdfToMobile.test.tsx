@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import PdfToMobile from "./PdfToMobile.js";
 import type { ConvertOptions } from "../engine/flags.js";
-import { zh } from "./messages.js";
+import { formatMessage, zh } from "./messages.js";
 
 // The download is the product's deliverable, so its file name is asserted on.
 // vi.mock is hoisted above the imports, so the mock handle has to be hoisted
@@ -56,9 +56,61 @@ function pickFile() {
 }
 
 describe("PdfToMobile", () => {
+  it.each(["mobile", "tablet", "split"])("exports the generated %s PDF directly and keeps its download", async (mode) => {
+    const bytes = new Uint8Array([...PDF, 46, 55, 10]);
+    const convert = vi.fn().mockResolvedValue(bytes);
+    exportHtml.mockReset().mockResolvedValue(new Blob(["html"]));
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+    if (mode === "split") fireEvent.click(screen.getByText(zh.layoutSplit));
+    if (mode === "tablet") {
+      fireEvent.click(screen.getByText(zh.advanced));
+      fireEvent.click(await screen.findByText(zh.deviceTablet));
+    }
+    fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
+    const label = formatMessage(zh.htmlExport, { format: "HTML" });
+    fireEvent.click(await screen.findByText(label));
+    await screen.findByTestId("download-btn");
+    expect(exportHtml).toHaveBeenCalledTimes(1);
+    expect(exportHtml.mock.calls[0][0]).toEqual(bytes);
+    expect(exportHtml.mock.calls[0][2]).toBe(`doc-${mode}`);
+    expect(screen.getByTestId("active-file-bar").textContent).toContain(`doc-${mode}.pdf`);
+    expect(screen.getByText(new RegExp(`doc-${mode}\\.html`))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: formatMessage(zh.htmlDownload, { format: "PDF" }) }));
+    expect(saveAs).toHaveBeenLastCalledWith(expect.any(File), `doc-${mode}.pdf`);
+    expect(convert).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText(zh.tabAuto));
+    expect(screen.getByTestId("active-file-bar").textContent).toContain("doc.pdf");
+    expect(screen.queryByTestId("download-btn")).toBeNull();
+  });
+
+  it("discards a late HTML result and retries with the generated PDF and new settings", async () => {
+    const bytes = new Uint8Array([...PDF, 46, 55]);
+    let finish!: (blob: Blob) => void;
+    exportHtml.mockReset()
+      .mockImplementationOnce(() => new Promise<Blob>((resolve) => { finish = resolve; }))
+      .mockResolvedValue(new Blob(["zip"]));
+    render(<PdfToMobile convert={vi.fn().mockResolvedValue(bytes)} />);
+    pickFile();
+    const run = screen.getByTestId("convert-btn").querySelector("button")!;
+    fireEvent.click(run);
+    fireEvent.click(await screen.findByText(formatMessage(zh.htmlExport, { format: "HTML" })));
+    await waitFor(() => expect(exportHtml).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByText("ZIP"));
+    expect(exportHtml.mock.calls[0][4].aborted).toBe(true);
+    finish(new Blob(["stale"]));
+    await screen.findByText(zh.settingsChangedBusy);
+    expect(screen.queryByTestId("download-btn")).toBeNull();
+    fireEvent.click(run);
+    await screen.findByTestId("download-btn");
+    expect(exportHtml.mock.calls[1][0]).toEqual(bytes);
+    expect(exportHtml.mock.calls[1][1].zip).toBe(true);
+    expect(screen.getByText(/doc-mobile\.zip/)).toBeTruthy();
+  });
+
   it("exports HTML with defaults, then replaces its preview with a ZIP download", async () => {
     const convert = vi.fn();
-    exportHtml.mockResolvedValue(new Blob(["html"]));
+    exportHtml.mockReset().mockResolvedValue(new Blob(["html"]));
     render(<PdfToMobile convert={convert} />);
     pickFile();
     fireEvent.click(screen.getByText(zh.tabHtml));
