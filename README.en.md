@@ -81,6 +81,19 @@ Push to GitHub, then **Settings → Pages → Source: "GitHub Actions"**. The bu
 It never touches the wasm toolchain (the unit tests inject a fake worker), so it stays
 independent of the deploy pipeline.
 
+### EdgeOne Pages
+
+Deploy the root of the `gh-pages` branch, or compile the engine locally and deploy
+`sandbox-dist/` after `npm run build:pages`. The build splits the WASM into parts
+of up to 20 MiB each. The worker reassembles them in order. The original
+`dist/k2pdfopt.wasm` stays intact.
+
+For optional Blob or CDN hosting, serve matching `k2pdfopt.mjs` and full
+`k2pdfopt.wasm` files in one public directory with CORS enabled and a JavaScript
+MIME type for `.mjs`. Set the GitHub Actions repository variable
+`VITE_ENGINE_BASE_URL` to the directory URL ending in `/` and rebuild to omit
+the local engine from the site.
+
 ## How it works
 
 `PDF bytes → k2pdfopt (WASM) in a Web Worker → reflowed/enlarged PDF bytes`, off the main thread.

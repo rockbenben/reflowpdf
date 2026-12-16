@@ -53,8 +53,20 @@ jobs:
       # Guard: ensure the wasm engine, multilingual HTMLs, sitemap, and EdgeOne
       # config all landed in sandbox-dist/ before publishing to gh-pages.
       - name: Verify build artifacts
+        env:
+          VITE_ENGINE_BASE_URL: ${{ vars.VITE_ENGINE_BASE_URL }}
         run: |
-          for f in k2pdfopt.mjs k2pdfopt.wasm index.html en/index.html zh/index.html ar/index.html hu/index.html sitemap.xml robots.txt edgeone.json og-image.png og-image-en.png favicon.ico favicon.svg apple-touch-icon.png .nojekyll; do
+          oversized=$(find sandbox-dist -type f -size +25M -print)
+          if [ -n "$oversized" ]; then
+            echo "::error::EdgeOne file size limit exceeded (25 MiB)"
+            echo "$oversized"
+            exit 1
+          fi
+          if [ -z "$VITE_ENGINE_BASE_URL" ]; then
+            test -s sandbox-dist/k2pdfopt.mjs
+            cat sandbox-dist/assets/k2pdfopt-*.bin | cmp - dist/k2pdfopt.wasm
+          fi
+          for f in index.html en/index.html zh/index.html ar/index.html hu/index.html sitemap.xml robots.txt edgeone.json og-image.png og-image-en.png favicon.ico favicon.svg apple-touch-icon.png .nojekyll; do
             test -f "sandbox-dist/$f" || { echo "::error::sandbox-dist/$f missing — build is broken"; exit 1; }
           done
 

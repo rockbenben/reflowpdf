@@ -10,7 +10,8 @@
  */
 /// <reference lib="webworker" />
 import { optionsToArgs } from "./flags.js";
-import { loadEngineBytes } from "./engineBytes.js";
+import { loadEngineBytes, loadEngineParts, type EnginePart, type EngineLoadOptions } from "./engineBytes.js";
+declare const __ENGINE_PARTS__: EnginePart[];
 import type { MainToWorker, WorkerToMain } from "./protocol.js";
 // hybrid.js / segmentPdf.js / pdfCompose.js are imported lazily inside the hybrid
 // branch below so pdf.js + pdf-lib stay out of the worker payload for the other
@@ -86,10 +87,12 @@ self.addEventListener("message", async (ev: MessageEvent<MainToWorker>) => {
       // We fetch the wasm ourselves so its arrival can be reported and cached;
       // passing it in as wasmBinary (with locateFile pinned to the same URL) keeps
       // the glue from starting a second, unreported download of its own.
-      const wasmUrl = new URL("k2pdfopt.wasm", moduleUrl).href;
-      const wasmBinary = await loadEngineBytes(wasmUrl, {
+      const loadOptions: EngineLoadOptions = {
         onProgress: (loaded, total, source) => post({ type: "engine", id, loaded, total, source }),
-      });
+      };
+      const wasmBinary = typeof __ENGINE_PARTS__ !== "undefined" && __ENGINE_PARTS__.length
+        ? await loadEngineParts(moduleUrl, __ENGINE_PARTS__, loadOptions)
+        : await loadEngineBytes(new URL("k2pdfopt.wasm", moduleUrl).href, loadOptions);
       Module = await createK2({
         noInitialRun: true,
         wasmBinary,

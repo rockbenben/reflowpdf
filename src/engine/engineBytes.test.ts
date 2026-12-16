@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { loadEngineBytes, openEngineStore, type CachedEngine, type EngineStore } from "./engineBytes.js";
+import { loadEngineBytes, loadEngineParts, openEngineStore, type CachedEngine, type EngineStore } from "./engineBytes.js";
 
 const V8 = new Uint8Array([0, 97, 115, 109]); // wasm magic
 const PAYLOAD = new Uint8Array(300).map((_, i) => i % 251);
@@ -50,6 +50,31 @@ function memStore(seed: Record<string, CachedEngine> = {}) {
 }
 
 const URL_KEY = "https://site/k2pdfopt.wasm";
+
+describe("loadEngineParts", () => {
+  const moduleUrl = "https://site/demo/k2pdfopt.mjs";
+  const parts = [{ path: "assets/a.bin", size: 2 }, { path: "assets/b.bin", size: 2 }];
+
+  it("joins cached and downloaded parts in order with cumulative progress", async () => {
+    const { store } = memStore({
+      "https://site/demo/assets/a.bin": { bytes: V8.slice(0, 2), etag: '"a"' },
+    });
+    const onProgress = vi.fn();
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(fakeResponse(V8, { status: 304 }))
+      .mockResolvedValueOnce(fakeResponse(V8.slice(2)));
+    expect(await loadEngineParts(moduleUrl, parts, { store, fetchImpl, onProgress })).toEqual(V8);
+    expect(fetchImpl.mock.calls[1][0]).toBe("https://site/demo/assets/b.bin");
+    expect(onProgress.mock.calls).toEqual([[2, 4, "cache"], [4, 4, "network"]]);
+  });
+
+  it("rejects a truncated part before caching it", async () => {
+    const { store, map } = memStore();
+    const fetchImpl = vi.fn().mockResolvedValue(fakeResponse(V8.slice(0, 1)));
+    await expect(loadEngineParts(moduleUrl, parts, { store, fetchImpl })).rejects.toThrow("unexpected size");
+    expect(map.size).toBe(0);
+  });
+});
 
 describe("loadEngineBytes", () => {
   it("streams a fresh engine with byte progress and caches it with the ETag", async () => {

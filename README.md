@@ -93,6 +93,16 @@ npm run make:sample         # 用无头 Chrome 把 test/sample-paper.html 打成
 另有 `.github/workflows/test.yml`：每次推送 / PR 跑 `npm run typecheck` + `npm test`，
 不碰 wasm 工具链(单元测试注入假 worker)，所以和部署流水线各自独立。
 
+### EdgeOne Pages
+
+EdgeOne 可直接部署 `gh-pages` 分支的根目录。本地运行 `npm run build:pages` 时请先编译引擎，
+再部署 `sandbox-dist/`。构建会将 WASM 拆成每片最多 20 MiB 的文件，Worker 下载后按序拼接。
+原始 `dist/k2pdfopt.wasm` 保持不变。
+
+如需使用 Blob 或 CDN，将配套的 `k2pdfopt.mjs` 和完整的 `k2pdfopt.wasm` 放在同一公开目录，
+允许站点跨域读取，并为 `.mjs` 设置 JavaScript MIME 类型。将 GitHub Actions 仓库变量
+`VITE_ENGINE_BASE_URL` 设为以 `/` 结尾的目录 URL 后重新构建，站点将不再打包本地引擎。
+
 ## 工作原理
 
 `PDF 字节 → Web Worker 里的 k2pdfopt(WASM)→ 重排/放大后的 PDF 字节`，全程主线程不阻塞。

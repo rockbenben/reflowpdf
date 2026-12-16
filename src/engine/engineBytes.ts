@@ -95,6 +95,34 @@ export interface EngineLoadOptions {
   fetchImpl?: typeof fetch;
   /** undefined → open IndexedDB; null → skip caching (tests, blocked storage). */
   store?: EngineStore | null;
+  expectedSize?: number;
+}
+
+export interface EnginePart {
+  path: string;
+  size: number;
+}
+
+export async function loadEngineParts(
+  moduleUrl: string,
+  parts: EnginePart[],
+  opts: EngineLoadOptions = {},
+): Promise<Uint8Array> {
+  const total = parts.reduce((sum, part) => sum + part.size, 0);
+  const output = new Uint8Array(total);
+  const store = opts.store === undefined ? await openEngineStore() : opts.store;
+  let offset = 0;
+  for (const part of parts) {
+    const bytes = await loadEngineBytes(new URL(part.path, moduleUrl).href, {
+      store,
+      fetchImpl: opts.fetchImpl,
+      expectedSize: part.size,
+      onProgress: (loaded, _, source) => opts.onProgress?.(offset + loaded, total, source),
+    });
+    output.set(bytes, offset);
+    offset += bytes.length;
+  }
+  return output;
 }
 
 export async function loadEngineBytes(
@@ -103,7 +131,8 @@ export async function loadEngineBytes(
 ): Promise<Uint8Array> {
   const doFetch = opts.fetchImpl ?? fetch;
   const store = opts.store === undefined ? await openEngineStore() : opts.store;
-  const cached = (await store?.get(url)) ?? null;
+  let cached = (await store?.get(url)) ?? null;
+  if (opts.expectedSize !== undefined && cached?.bytes.length !== opts.expectedSize) cached = null;
   const fromCache = () => {
     if (!cached) return null;
     opts.onProgress?.(cached.bytes.length, cached.bytes.length, "cache");
@@ -128,6 +157,9 @@ export async function loadEngineBytes(
 
   const total = Number(res.headers.get("content-length")) || 0;
   const bytes = await readBody(res, (loaded) => opts.onProgress?.(loaded, total, "network"));
+  if (opts.expectedSize !== undefined && bytes.length !== opts.expectedSize) {
+    throw new Error(`engine download failed: unexpected size for ${url}`);
+  }
   await store?.set(url, { bytes, etag: res.headers.get("etag") });
   return bytes;
 }
