@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Collapse, ConfigProvider, Input, InputNumber, Space, Switch, Typography } from "antd";
 import {
   AimOutlined,
@@ -76,6 +76,11 @@ interface PdfDocLike {
 
 export function ColumnSplitEditor({ file, value, onChange, messages, converting = false }: ColumnSplitEditorProps) {
   const { direction } = useContext(ConfigProvider.ConfigContext);
+  const hintId = useId();
+  const brochureOrder = (pageNum1: number) =>
+    buildColumnOrder(3, { rtl: value.rtl, oddLastColFirst: true, pageNum1 })
+      .map((index) => index + 1)
+      .join(" → ");
   const isRtl = direction === "rtl";
   const [numPages, setNumPages] = useState(0);
   const [pageNo, setPageNo] = useState(1);
@@ -591,11 +596,12 @@ export function ColumnSplitEditor({ file, value, onChange, messages, converting 
               label: messages.splitAdvanced,
               children: (
                 <div className="rp-split-adv-body">
-                  <div className="rp-split-controls">
+                  <div className="rp-split-adv-fields">
                     <label className="rp-split-field">
                       <Typography.Text>{messages.splitOverlap}</Typography.Text>
                       <InputNumber
                         aria-label={messages.splitOverlap}
+                        aria-describedby={hintId + "-Overlap"}
                         min={0}
                         max={72}
                         value={value.overlapPt}
@@ -604,16 +610,23 @@ export function ColumnSplitEditor({ file, value, onChange, messages, converting 
                           onChange({ ...value, overlapPt: ov });
                         }}
                       />
+                      <Typography.Text type="secondary" id={hintId + "-Overlap"}>
+                        {messages.splitOverlapHint}
+                      </Typography.Text>
                     </label>
-                    <label className="rp-split-field rp-split-skip">
+                    <label className="rp-split-field">
                       <Typography.Text>{messages.splitSkipPages}</Typography.Text>
                       <Input
                         aria-label={messages.splitSkipPages}
+                        aria-describedby={hintId + "-SkipPages"}
                         placeholder={messages.splitSkipPlaceholder}
                         value={value.skipPages}
                         status={skipError ? "error" : undefined}
                         onChange={(e) => onChange({ ...value, skipPages: e.target.value })}
                       />
+                      <Typography.Text type="secondary" id={hintId + "-SkipPages"}>
+                        {messages.splitSkipHint}
+                      </Typography.Text>
                     </label>
                   </div>
                   <div className="rp-split-toggles">
@@ -628,12 +641,19 @@ export function ColumnSplitEditor({ file, value, onChange, messages, converting 
                     <Space size="small">
                       <Switch
                         aria-label={messages.splitOddCover}
+                        aria-describedby={hintId + "-OddCover"}
                         checked={value.oddLastColFirst}
                         onChange={(checked) => onChange({ ...value, oddLastColFirst: checked })}
                       />
                       <Typography.Text>{messages.splitOddCover}</Typography.Text>
                     </Space>
                   </div>
+                  <Typography.Text type="secondary" id={hintId + "-OddCover"}>
+                    {formatMessage(messages.splitCoverHint, {
+                      odd: brochureOrder(1),
+                      even: brochureOrder(2),
+                    })}
+                  </Typography.Text>
                 </div>
               ),
             },

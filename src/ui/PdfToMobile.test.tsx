@@ -442,7 +442,19 @@ describe("PdfToMobile", () => {
 
     // Expand advanced split options and toggle odd-page last-column-first
     await user.click(screen.getByText(zh.splitAdvanced));
-    await user.click(screen.getByLabelText(zh.splitOddCover));
+    for (const [label, hint] of [
+      [zh.splitOverlap, zh.splitOverlapHint],
+      [zh.splitSkipPages, zh.splitSkipHint],
+    ]) {
+      expect(screen.getByLabelText(label).getAttribute("aria-describedby")).toBe(screen.getByText(hint).id);
+    }
+    const cover = screen.getByLabelText(zh.splitOddCover);
+    const example = document.getElementById(cover.getAttribute("aria-describedby")!);
+    expect(example?.textContent).toContain("3 → 1 → 2");
+    await user.click(screen.getByLabelText(zh.splitRtl));
+    expect(example?.textContent).toContain("1 → 3 → 2");
+    expect(example?.textContent).toContain("3 → 2 → 1");
+    await user.click(cover);
     const convertBtn = screen.getByTestId("convert-btn").querySelector("button") as HTMLButtonElement;
     await waitFor(() => expect(convertBtn.disabled).toBe(false));
     fireEvent.click(convertBtn);

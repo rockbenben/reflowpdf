@@ -911,10 +911,17 @@ body {
   width: 86px;
 }
 
-.rp-split-skip {
-  flex: 1 1 160px;
-  min-width: 140px;
-  max-width: 240px;
+.rp-split-adv-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px 20px;
+}
+
+.rp-split-adv-fields .rp-split-field {
+  min-width: 0;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
 }
 
 .rp-split-toggles {
