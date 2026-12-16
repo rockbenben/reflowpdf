@@ -1,22 +1,23 @@
 import { useCallback, useContext, useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Collapse, ConfigProvider, Input, InputNumber, Space, Switch, Typography } from "antd";
-import {
-  AimOutlined,
-  LeftOutlined,
-  ReloadOutlined,
-  RightOutlined,
-} from "@ant-design/icons";
+import { AimOutlined, LeftOutlined, ReloadOutlined, RightOutlined } from "@ant-design/icons";
 import {
   buildColumnOrder,
   detectColumnCuts,
   evenCuts,
   parsePageRanges,
-  type ColumnSplitOptions,
+  splitTiles,
+  splitResolver,
+  type SplitLayout,
 } from "../engine/columnSplit.js";
 import type { TextItem } from "../engine/segment.js";
+import { SplitLayouts, type LayoutRule } from "./SplitLayouts.js";
 import { formatMessage, type Messages } from "./messages.js";
 
-export interface ColumnSplitConfig extends Required<ColumnSplitOptions> {}
+export interface ColumnSplitConfig extends Required<SplitLayout> {
+  skipPages: string;
+  rules: LayoutRule[];
+}
 
 export const DEFAULT_SPLIT_CONFIG: ColumnSplitConfig = {
   columns: 3,
@@ -25,6 +26,7 @@ export const DEFAULT_SPLIT_CONFIG: ColumnSplitConfig = {
   rowCuts: evenCuts(1),
   overlapPt: 0,
   skipPages: "",
+  rules: [],
   rtl: false,
   oddLastColFirst: false,
 };
@@ -38,6 +40,20 @@ export interface ColumnSplitEditorProps {
 }
 
 const MIN_LINE_GAP = 0.02;
+
+// Keep each drag handle clear of perpendicular cuts.
+function gripPosition(cuts: number[]) {
+  let widest = 0;
+  let middle = 0.5;
+  for (let i = 1; i < cuts.length; i++) {
+    const gap = cuts[i] - cuts[i - 1];
+    if (gap > widest + 1e-6) {
+      widest = gap;
+      middle = cuts[i - 1] + gap / 2;
+    }
+  }
+  return middle * 100 + "%";
+}
 
 const SPLIT_PRESETS: Array<{
   key: keyof Messages;
@@ -57,7 +73,7 @@ interface PdfViewportLike {
 }
 
 interface PdfPageLike {
-  getViewport(opts: { scale: number }): PdfViewportLike;
+  getViewport(opts: { scale: number; offsetX?: number; offsetY?: number }): PdfViewportLike;
   render(opts: {
     canvas: HTMLCanvasElement;
     canvasContext: CanvasRenderingContext2D;
@@ -74,8 +90,28 @@ interface PdfDocLike {
   getPage(pageNumber: number): Promise<PdfPageLike>;
 }
 
-export function ColumnSplitEditor({ file, value, onChange, messages, converting = false }: ColumnSplitEditorProps) {
+export function ColumnSplitEditor({
+  file,
+  value: config,
+  onChange: commit,
+  messages,
+  converting = false,
+}: ColumnSplitEditorProps) {
   const { direction } = useContext(ConfigProvider.ConfigContext);
+  const [pageNo, setPageNo] = useState(1);
+  const [tile, setTile] = useState<number | null>(null);
+  const preview = tile !== null;
+  const { rules, skipPages, ...base } = config;
+  const resolve = useMemo(() => splitResolver(rules), [rules]);
+  const active = resolve(pageNo);
+  const value = active?.layout ?? config;
+  const onChange = useCallback(
+    (next: Required<SplitLayout>) => {
+      if (!active) commit({ ...config, ...next });
+      else commit({ ...config, rules: rules.map((r) => (r === active ? { ...r, layout: next } : r)) });
+    },
+    [active, commit, config, rules],
+  );
   const hintId = useId();
   const brochureOrder = (pageNum1: number) =>
     buildColumnOrder(3, { rtl: value.rtl, oddLastColFirst: true, pageNum1 })
@@ -83,7 +119,6 @@ export function ColumnSplitEditor({ file, value, onChange, messages, converting 
       .join(" → ");
   const isRtl = direction === "rtl";
   const [numPages, setNumPages] = useState(0);
-  const [pageNo, setPageNo] = useState(1);
   const [previewReady, setPreviewReady] = useState(false);
   const [detectNotice, setDetectNotice] = useState<string | null>(null);
 
@@ -101,30 +136,43 @@ export function ColumnSplitEditor({ file, value, onChange, messages, converting 
       // Starting an export freezes its cuts, even if extraction finishes after download is ready.
       detectionId.current++;
     };
-  }, [file, pageNo, value, converting]);
+  }, [file, pageNo, config, converting, preview]);
 
-  const skipError = useMemo(() => {
+  const { skippedSet, skipError } = useMemo(() => {
     try {
-      parsePageRanges(value.skipPages);
-      return false;
+      return { skippedSet: parsePageRanges(skipPages), skipError: false };
     } catch {
-      return true;
+      return { skippedSet: new Set<number>(), skipError: true };
     }
-  }, [value.skipPages]);
+  }, [skipPages]);
 
-  const skippedSet = useMemo(() => {
-    try {
-      return parsePageRanges(value.skipPages);
-    } catch {
-      return new Set<number>();
+  const pageIsSkipped = previewReady && skippedSet.has(pageNo);
+  const offsets = useMemo(() => {
+    const starts = [0];
+    for (let p = 1; p <= numPages; p++) {
+      const layout = resolve(p)?.layout ?? config;
+      starts.push(starts[p - 1] + (skippedSet.has(p) ? 1 : layout.columns * layout.rows));
     }
-  }, [value.skipPages]);
+    return starts;
+  }, [numPages, resolve, skippedSet, config.columns, config.rows]);
+  const current = preview ? offsets[pageNo - 1] + tile + 1 : pageNo;
+  const total = preview ? offsets[numPages] : numPages;
+  function navigate(delta: number) {
+    if (preview) {
+      const target = current + delta;
+      const source = offsets.findIndex((end) => end >= target);
+      setPageNo(source);
+      setTile(target - offsets[source - 1] - 1);
+    } else setPageNo(pageNo + delta);
+  }
+  const previewLayout = preview && !pageIsSkipped ? value : null;
 
   // Load PDF document lazily via pdf.js whenever the file changes.
   useEffect(() => {
     let cancelled = false;
     let loadingTask: { promise: Promise<PdfDocLike>; destroy: () => Promise<void> } | null = null;
     docRef.current = null;
+    setTile(null);
     setNumPages(0);
     setPageNo(1);
     setPreviewReady(false);
@@ -185,26 +233,40 @@ export function ColumnSplitEditor({ file, value, onChange, messages, converting 
         const page = await doc.getPage(pageNo);
         if (cancelled) return;
         const v1 = page.getViewport({ scale: 1 });
-        const scale = Math.min(1400 / Math.max(1, v1.width), 1400 / Math.max(1, v1.height));
-        const vp = page.getViewport({ scale });
+        const [left, right, top, bottom] =
+          previewLayout && tile !== null
+            ? splitTiles(previewLayout, pageNo, v1.width, v1.height)[tile].bounds
+            : [0, 1, 0, 1];
+        const width = v1.width * (right - left);
+        const height = v1.height * (bottom - top);
+        const scale = 1400 / Math.max(1, width, height);
+        const vp = page.getViewport({
+          scale,
+          offsetX: -left * v1.width * scale,
+          offsetY: -top * v1.height * scale,
+        });
         const ctx = canvas.getContext("2d");
         if (!ctx) {
+          setTile(null);
           setPreviewReady(false);
           return;
         }
-        canvas.width = Math.max(1, Math.round(vp.width));
-        canvas.height = Math.max(1, Math.round(vp.height));
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
         await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
         page.cleanup?.();
       })
       .catch(() => {
-        if (!cancelled) setPreviewReady(false);
+        if (!cancelled) {
+          setTile(null);
+          setPreviewReady(false);
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [previewReady, pageNo, numPages]);
+  }, [previewReady, pageNo, numPages, tile, previewLayout]);
 
   const updateCut = useCallback(
     (axis: "col" | "row", index: number, nextFrac: number) => {
@@ -306,12 +368,23 @@ export function ColumnSplitEditor({ file, value, onChange, messages, converting 
   const rightTrim = 1 - (value.colCuts[value.colCuts.length - 1] ?? 1);
   const topTrim = value.rowCuts[0] ?? 0;
   const bottomTrim = 1 - (value.rowCuts[value.rowCuts.length - 1] ?? 1);
-  const pageIsSkipped = previewReady && skippedSet.has(pageNo);
 
   return (
     <div className="rp-split-editor" data-testid="split-editor">
       <div className="rp-split-stack">
-        <div className="rp-split-bar">
+        {!preview && previewReady && (
+          <SplitLayouts
+            resolve={resolve}
+            rules={rules}
+            active={active}
+            layout={active?.layout ?? base}
+            total={numPages}
+            messages={messages}
+            go={setPageNo}
+            onChange={(next) => commit({ ...config, rules: next })}
+          />
+        )}
+        <div className="rp-split-bar" hidden={preview}>
           <div className="rp-split-presets">
             <Typography.Text className="rp-split-label">{messages.splitPresets}</Typography.Text>
             <div className="rp-split-preset-btns">
@@ -321,6 +394,18 @@ export function ColumnSplitEditor({ file, value, onChange, messages, converting 
                   <Button
                     key={p.key}
                     size="small"
+                    aria-pressed={active}
+                    icon={
+                      <span
+                        className="rp-grid-icon"
+                        aria-hidden="true"
+                        style={{ gridTemplateColumns: "repeat(" + p.columns + ", 1fr)" }}
+                      >
+                        {Array.from({ length: p.columns * p.rows }, (_, i) => (
+                          <i key={i} />
+                        ))}
+                      </span>
+                    }
                     type={active ? "primary" : "default"}
                     onClick={() =>
                       onChange({
@@ -372,185 +457,218 @@ export function ColumnSplitEditor({ file, value, onChange, messages, converting 
         {previewReady && numPages > 0 ? (
           <div className="rp-split-stage-wrap">
             <div className="rp-split-toolbar">
-              <Space size="small" wrap>
+              <Space size="small" wrap className="rp-page-nav">
                 <Button
                   size="small"
+                  aria-label={messages.splitPrev}
                   icon={isRtl ? <RightOutlined /> : <LeftOutlined />}
-                  disabled={pageNo <= 1}
-                  onClick={() => setPageNo((p) => Math.max(1, p - 1))}
+                  disabled={current <= 1}
+                  onClick={() => navigate(-1)}
                 >
                   {messages.splitPrev}
                 </Button>
                 <Typography.Text className="rp-split-pagenum" dir="ltr">
-                  {pageNo} / {numPages}
+                  {current} / {total}
                 </Typography.Text>
                 <Button
                   size="small"
                   icon={isRtl ? <LeftOutlined /> : <RightOutlined />}
                   iconPlacement="end"
-                  disabled={pageNo >= numPages}
-                  onClick={() => setPageNo((p) => Math.min(numPages, p + 1))}
+                  aria-label={messages.splitNext}
+                  disabled={current >= total}
+                  onClick={() => navigate(1)}
                 >
                   {messages.splitNext}
                 </Button>
               </Space>
+              {!preview && !pageIsSkipped && (
+                <Space size="small" wrap className="rp-split-actions">
+                  <Button size="small" icon={<AimOutlined />} disabled={converting} onClick={handleAutoDetect}>
+                    {messages.splitAutoDetect}
+                  </Button>
+                  <Button
+                    size="small"
+                    icon={<ReloadOutlined />}
+                    onClick={() =>
+                      onChange({
+                        ...value,
+                        colCuts: evenCuts(value.columns),
+                        rowCuts: evenCuts(value.rows),
+                      })
+                    }
+                  >
+                    {messages.splitResetLines}
+                  </Button>
+                </Space>
+              )}
               <Space size="small" wrap>
-                <Button size="small" icon={<AimOutlined />} disabled={converting} onClick={handleAutoDetect}>
-                  {messages.splitAutoDetect}
-                </Button>
+                {preview && (
+                  <Typography.Text type="secondary">
+                    {messages.splitSource} {pageNo}
+                  </Typography.Text>
+                )}
                 <Button
-                  size="small"
-                  icon={<ReloadOutlined />}
-                  onClick={() =>
-                    onChange({
-                      ...value,
-                      colCuts: evenCuts(value.columns),
-                      rowCuts: evenCuts(value.rows),
-                    })
-                  }
+                  className="rp-preview-toggle"
+                  disabled={skipError && !preview}
+                  color="primary"
+                  variant="outlined"
+                  onClick={() => setTile(preview ? null : 0)}
                 >
-                  {messages.splitResetLines}
+                  {preview ? messages.splitEdit : messages.splitPreview}
                 </Button>
               </Space>
             </div>
 
-            <Typography.Text type="secondary" className="rp-split-drag-hint">
-              {messages.splitDragHint}
-            </Typography.Text>
+            {!preview && !pageIsSkipped && (
+              <Typography.Text type="secondary" className="rp-split-drag-hint">
+                {messages.splitDragHint}
+              </Typography.Text>
+            )}
 
-            {detectNotice && <Alert type="info" showIcon title={detectNotice} />}
+            {!preview && detectNotice && <Alert type="info" showIcon title={detectNotice} />}
 
             <div className="rp-split-stage-frame">
-              <div className="rp-split-stage" dir="ltr" data-testid="split-stage">
+              <div className="rp-split-stage" data-result={preview} dir="ltr" data-testid="split-stage">
                 <canvas ref={canvasRef} />
 
-                {/* Trimmed outer margin masks give immediate visual feedback when dragging edge lines inward. */}
-                {leftTrim > 0.001 && (
-                  <div className="rp-crop-mask rp-crop-left" style={{ width: `${leftTrim * 100}%` }} />
-                )}
-                {rightTrim > 0.001 && (
-                  <div className="rp-crop-mask rp-crop-right" style={{ width: `${rightTrim * 100}%` }} />
-                )}
-                {topTrim > 0.001 && (
-                  <div
-                    className="rp-crop-mask rp-crop-top"
-                    style={{
-                      left: `${leftTrim * 100}%`,
-                      right: `${rightTrim * 100}%`,
-                      height: `${topTrim * 100}%`,
-                    }}
-                  />
-                )}
-                {bottomTrim > 0.001 && (
-                  <div
-                    className="rp-crop-mask rp-crop-bottom"
-                    style={{
-                      left: `${leftTrim * 100}%`,
-                      right: `${rightTrim * 100}%`,
-                      height: `${bottomTrim * 100}%`,
-                    }}
-                  />
-                )}
+                {!preview && !pageIsSkipped && (
+                  <>
+                    {/* Trimmed outer margin masks give immediate visual feedback when dragging edge lines inward. */}
+                    {leftTrim > 0.001 && (
+                      <div className="rp-crop-mask rp-crop-left" style={{ width: `${leftTrim * 100}%` }} />
+                    )}
+                    {rightTrim > 0.001 && (
+                      <div className="rp-crop-mask rp-crop-right" style={{ width: `${rightTrim * 100}%` }} />
+                    )}
+                    {topTrim > 0.001 && (
+                      <div
+                        className="rp-crop-mask rp-crop-top"
+                        style={{
+                          left: `${leftTrim * 100}%`,
+                          right: `${rightTrim * 100}%`,
+                          height: `${topTrim * 100}%`,
+                        }}
+                      />
+                    )}
+                    {bottomTrim > 0.001 && (
+                      <div
+                        className="rp-crop-mask rp-crop-bottom"
+                        style={{
+                          left: `${leftTrim * 100}%`,
+                          right: `${rightTrim * 100}%`,
+                          height: `${bottomTrim * 100}%`,
+                        }}
+                      />
+                    )}
 
-                {pageIsSkipped && (
+                    {tileBadges.map((b) => (
+                      <span
+                        key={`badge-${b.order}`}
+                        className="rp-tile-badge"
+                        style={{ left: `${b.leftPct}%`, top: `${b.topPct}%` }}
+                      >
+                        {b.order}
+                      </span>
+                    ))}
+                    {value.colCuts.map((c, idx) => (
+                      <div
+                        key={`v-${idx}`}
+                        role="slider"
+                        tabIndex={0}
+                        aria-label={formatMessage(messages.splitColCutAria, { index: idx + 1 })}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(c * 100)}
+                        className="rp-cut rp-cut-v"
+                        style={{ left: `${c * 100}%` }}
+                        onPointerDown={(e) => {
+                          const el = e.currentTarget;
+                          el.setPointerCapture?.(e.pointerId);
+                          const onMove = (ev: PointerEvent) => {
+                            const rect = canvasRef.current?.getBoundingClientRect();
+                            if (!rect || rect.width <= 0) return;
+                            updateCut("col", idx, (ev.clientX - rect.left) / rect.width);
+                          };
+                          const onUp = () => {
+                            el.removeEventListener("pointermove", onMove);
+                            el.removeEventListener("pointerup", onUp);
+                            el.removeEventListener("pointercancel", onUp);
+                          };
+                          el.addEventListener("pointermove", onMove);
+                          el.addEventListener("pointerup", onUp);
+                          el.addEventListener("pointercancel", onUp);
+                        }}
+                        onKeyDown={(e) => {
+                          const step = e.shiftKey ? 0.05 : 0.01;
+                          if (e.key === "ArrowLeft") {
+                            e.preventDefault();
+                            updateCut("col", idx, c - step);
+                          } else if (e.key === "ArrowRight") {
+                            e.preventDefault();
+                            updateCut("col", idx, c + step);
+                          }
+                        }}
+                      >
+                        <span
+                          className="rp-cut-grip"
+                          style={{ top: gripPosition(value.rowCuts) }}
+                          aria-hidden="true"
+                        />
+                      </div>
+                    ))}
+                    {value.rowCuts.map((c, idx) => (
+                      <div
+                        key={`h-${idx}`}
+                        role="slider"
+                        tabIndex={0}
+                        aria-label={formatMessage(messages.splitRowCutAria, { index: idx + 1 })}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(c * 100)}
+                        className="rp-cut rp-cut-h"
+                        style={{ top: `${c * 100}%` }}
+                        onPointerDown={(e) => {
+                          const el = e.currentTarget;
+                          el.setPointerCapture?.(e.pointerId);
+                          const onMove = (ev: PointerEvent) => {
+                            const rect = canvasRef.current?.getBoundingClientRect();
+                            if (!rect || rect.height <= 0) return;
+                            updateCut("row", idx, (ev.clientY - rect.top) / rect.height);
+                          };
+                          const onUp = () => {
+                            el.removeEventListener("pointermove", onMove);
+                            el.removeEventListener("pointerup", onUp);
+                            el.removeEventListener("pointercancel", onUp);
+                          };
+                          el.addEventListener("pointermove", onMove);
+                          el.addEventListener("pointerup", onUp);
+                          el.addEventListener("pointercancel", onUp);
+                        }}
+                        onKeyDown={(e) => {
+                          const step = e.shiftKey ? 0.05 : 0.01;
+                          if (e.key === "ArrowUp") {
+                            e.preventDefault();
+                            updateCut("row", idx, c - step);
+                          } else if (e.key === "ArrowDown") {
+                            e.preventDefault();
+                            updateCut("row", idx, c + step);
+                          }
+                        }}
+                      >
+                        <span
+                          className="rp-cut-grip"
+                          style={{ left: gripPosition(value.colCuts) }}
+                          aria-hidden="true"
+                        />
+                      </div>
+                    ))}
+                  </>
+                )}
+                {!preview && pageIsSkipped && (
                   <div className="rp-split-skipped-overlay">
                     <span>{messages.splitSkippedBanner}</span>
                   </div>
                 )}
-
-                {tileBadges.map((b) => (
-                  <span
-                    key={`badge-${b.order}`}
-                    className="rp-tile-badge"
-                    style={{ left: `${b.leftPct}%`, top: `${b.topPct}%` }}
-                  >
-                    {b.order}
-                  </span>
-                ))}
-                {value.colCuts.map((c, idx) => (
-                  <div
-                    key={`v-${idx}`}
-                    role="slider"
-                    tabIndex={0}
-                    aria-label={formatMessage(messages.splitColCutAria, { index: idx + 1 })}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(c * 100)}
-                    className="rp-cut rp-cut-v"
-                    style={{ left: `${c * 100}%` }}
-                    onPointerDown={(e) => {
-                      const el = e.currentTarget;
-                      el.setPointerCapture?.(e.pointerId);
-                      const onMove = (ev: PointerEvent) => {
-                        const rect = canvasRef.current?.getBoundingClientRect();
-                        if (!rect || rect.width <= 0) return;
-                        updateCut("col", idx, (ev.clientX - rect.left) / rect.width);
-                      };
-                      const onUp = () => {
-                        el.removeEventListener("pointermove", onMove);
-                        el.removeEventListener("pointerup", onUp);
-                        el.removeEventListener("pointercancel", onUp);
-                      };
-                      el.addEventListener("pointermove", onMove);
-                      el.addEventListener("pointerup", onUp);
-                      el.addEventListener("pointercancel", onUp);
-                    }}
-                    onKeyDown={(e) => {
-                      const step = e.shiftKey ? 0.05 : 0.01;
-                      if (e.key === "ArrowLeft") {
-                        e.preventDefault();
-                        updateCut("col", idx, c - step);
-                      } else if (e.key === "ArrowRight") {
-                        e.preventDefault();
-                        updateCut("col", idx, c + step);
-                      }
-                    }}
-                  >
-                    <span className="rp-cut-grip" aria-hidden="true" />
-                  </div>
-                ))}
-                {value.rowCuts.map((c, idx) => (
-                  <div
-                    key={`h-${idx}`}
-                    role="slider"
-                    tabIndex={0}
-                    aria-label={formatMessage(messages.splitRowCutAria, { index: idx + 1 })}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(c * 100)}
-                    className="rp-cut rp-cut-h"
-                    style={{ top: `${c * 100}%` }}
-                    onPointerDown={(e) => {
-                      const el = e.currentTarget;
-                      el.setPointerCapture?.(e.pointerId);
-                      const onMove = (ev: PointerEvent) => {
-                        const rect = canvasRef.current?.getBoundingClientRect();
-                        if (!rect || rect.height <= 0) return;
-                        updateCut("row", idx, (ev.clientY - rect.top) / rect.height);
-                      };
-                      const onUp = () => {
-                        el.removeEventListener("pointermove", onMove);
-                        el.removeEventListener("pointerup", onUp);
-                        el.removeEventListener("pointercancel", onUp);
-                      };
-                      el.addEventListener("pointermove", onMove);
-                      el.addEventListener("pointerup", onUp);
-                      el.addEventListener("pointercancel", onUp);
-                    }}
-                    onKeyDown={(e) => {
-                      const step = e.shiftKey ? 0.05 : 0.01;
-                      if (e.key === "ArrowUp") {
-                        e.preventDefault();
-                        updateCut("row", idx, c - step);
-                      } else if (e.key === "ArrowDown") {
-                        e.preventDefault();
-                        updateCut("row", idx, c + step);
-                      }
-                    }}
-                  >
-                    <span className="rp-cut-grip" aria-hidden="true" />
-                  </div>
-                ))}
               </div>
             </div>
           </div>
@@ -558,18 +676,10 @@ export function ColumnSplitEditor({ file, value, onChange, messages, converting 
           <div className="rp-split-schematic-wrap">
             <div className="rp-split-schematic-sheet" dir="ltr" aria-hidden="true">
               {value.colCuts.slice(1, -1).map((c, idx) => (
-                <span
-                  key={`sc-v-${idx}`}
-                  className="rp-schematic-line-v"
-                  style={{ left: `${c * 100}%` }}
-                />
+                <span key={`sc-v-${idx}`} className="rp-schematic-line-v" style={{ left: `${c * 100}%` }} />
               ))}
               {value.rowCuts.slice(1, -1).map((c, idx) => (
-                <span
-                  key={`sc-h-${idx}`}
-                  className="rp-schematic-line-h"
-                  style={{ top: `${c * 100}%` }}
-                />
+                <span key={`sc-h-${idx}`} className="rp-schematic-line-h" style={{ top: `${c * 100}%` }} />
               ))}
               {tileBadges.map((b) => (
                 <span
@@ -587,78 +697,80 @@ export function ColumnSplitEditor({ file, value, onChange, messages, converting 
           </div>
         )}
 
-        <Collapse
-          ghost
-          className="rp-advanced-collapse"
-          items={[
-            {
-              key: "split-adv",
-              label: messages.splitAdvanced,
-              children: (
-                <div className="rp-split-adv-body">
-                  <div className="rp-split-adv-fields">
-                    <label className="rp-split-field">
-                      <Typography.Text>{messages.splitOverlap}</Typography.Text>
-                      <InputNumber
-                        aria-label={messages.splitOverlap}
-                        aria-describedby={hintId + "-Overlap"}
-                        min={0}
-                        max={72}
-                        value={value.overlapPt}
-                        onChange={(v) => {
-                          const ov = Math.min(72, Math.max(0, Number(v) || 0));
-                          onChange({ ...value, overlapPt: ov });
-                        }}
-                      />
-                      <Typography.Text type="secondary" id={hintId + "-Overlap"}>
-                        {messages.splitOverlapHint}
-                      </Typography.Text>
-                    </label>
-                    <label className="rp-split-field">
-                      <Typography.Text>{messages.splitSkipPages}</Typography.Text>
-                      <Input
-                        aria-label={messages.splitSkipPages}
-                        aria-describedby={hintId + "-SkipPages"}
-                        placeholder={messages.splitSkipPlaceholder}
-                        value={value.skipPages}
-                        status={skipError ? "error" : undefined}
-                        onChange={(e) => onChange({ ...value, skipPages: e.target.value })}
-                      />
-                      <Typography.Text type="secondary" id={hintId + "-SkipPages"}>
-                        {messages.splitSkipHint}
-                      </Typography.Text>
-                    </label>
+        {!preview && (
+          <Collapse
+            ghost
+            className="rp-advanced-collapse"
+            items={[
+              {
+                key: "split-adv",
+                label: messages.splitAdvanced,
+                children: (
+                  <div className="rp-split-adv-body">
+                    <div className="rp-split-adv-fields">
+                      <label className="rp-split-field">
+                        <Typography.Text>{messages.splitOverlap}</Typography.Text>
+                        <InputNumber
+                          aria-label={messages.splitOverlap}
+                          aria-describedby={hintId + "-Overlap"}
+                          min={0}
+                          max={72}
+                          value={value.overlapPt}
+                          onChange={(v) => {
+                            const ov = Math.min(72, Math.max(0, Number(v) || 0));
+                            onChange({ ...value, overlapPt: ov });
+                          }}
+                        />
+                        <Typography.Text type="secondary" id={hintId + "-Overlap"}>
+                          {messages.splitOverlapHint}
+                        </Typography.Text>
+                      </label>
+                      <label className="rp-split-field">
+                        <Typography.Text>{messages.splitSkipPages}</Typography.Text>
+                        <Input
+                          aria-label={messages.splitSkipPages}
+                          aria-describedby={hintId + "-SkipPages"}
+                          placeholder={messages.splitSkipPlaceholder}
+                          value={skipPages}
+                          status={skipError ? "error" : undefined}
+                          onChange={(e) => commit({ ...config, skipPages: e.target.value })}
+                        />
+                        <Typography.Text type="secondary" id={hintId + "-SkipPages"}>
+                          {messages.splitSkipHint}
+                        </Typography.Text>
+                      </label>
+                    </div>
+                    <div className="rp-split-toggles">
+                      <Space size="small">
+                        <Switch
+                          aria-label={messages.splitRtl}
+                          checked={value.rtl}
+                          onChange={(checked) => onChange({ ...value, rtl: checked })}
+                        />
+                        <Typography.Text>{messages.splitRtl}</Typography.Text>
+                      </Space>
+                      <Space size="small">
+                        <Switch
+                          aria-label={messages.splitOddCover}
+                          aria-describedby={hintId + "-OddCover"}
+                          checked={value.oddLastColFirst}
+                          onChange={(checked) => onChange({ ...value, oddLastColFirst: checked })}
+                        />
+                        <Typography.Text>{messages.splitOddCover}</Typography.Text>
+                      </Space>
+                    </div>
+                    <Typography.Text type="secondary" id={hintId + "-OddCover"}>
+                      {formatMessage(messages.splitCoverHint, {
+                        odd: brochureOrder(1),
+                        even: brochureOrder(2),
+                      })}
+                    </Typography.Text>
                   </div>
-                  <div className="rp-split-toggles">
-                    <Space size="small">
-                      <Switch
-                        aria-label={messages.splitRtl}
-                        checked={value.rtl}
-                        onChange={(checked) => onChange({ ...value, rtl: checked })}
-                      />
-                      <Typography.Text>{messages.splitRtl}</Typography.Text>
-                    </Space>
-                    <Space size="small">
-                      <Switch
-                        aria-label={messages.splitOddCover}
-                        aria-describedby={hintId + "-OddCover"}
-                        checked={value.oddLastColFirst}
-                        onChange={(checked) => onChange({ ...value, oddLastColFirst: checked })}
-                      />
-                      <Typography.Text>{messages.splitOddCover}</Typography.Text>
-                    </Space>
-                  </div>
-                  <Typography.Text type="secondary" id={hintId + "-OddCover"}>
-                    {formatMessage(messages.splitCoverHint, {
-                      odd: brochureOrder(1),
-                      even: brochureOrder(2),
-                    })}
-                  </Typography.Text>
-                </div>
-              ),
-            },
-          ]}
-        />
+                ),
+              },
+            ]}
+          />
+        )}
 
         {skipError && (
           <Typography.Text type="danger" data-testid="split-skip-error">

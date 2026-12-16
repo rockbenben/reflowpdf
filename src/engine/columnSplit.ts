@@ -10,7 +10,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRef, type PDFObject } from "pdf-lib";
 import type { TextItem } from "./segment.js";
 
-export interface ColumnSplitOptions {
+export interface SplitLayout {
   /** Number of columns (1..12). Default: 3. */
   columns?: number;
   /** Number of rows (1..12). Default: 1. */
@@ -27,8 +27,6 @@ export interface ColumnSplitOptions {
   rowCuts?: number[];
   /** Extra overlap (points, 0..72) added around interior cut edges. Default: 0. */
   overlapPt?: number;
-  /** 1-based comma-separated page numbers/ranges to keep unsplit (e.g. "1, 8-9"). */
-  skipPages?: string;
   /** Right-to-left column reading order. Default: false. */
   rtl?: boolean;
   /**
@@ -36,6 +34,66 @@ export interface ColumnSplitOptions {
    * first (useful for tri-fold brochures whose front cover sits on the last panel).
    */
   oddLastColFirst?: boolean;
+}
+
+export interface SplitRule {
+  scope: "odd" | "even" | "range";
+  pages?: string;
+  layout: SplitLayout;
+}
+
+export interface ColumnSplitOptions extends SplitLayout {
+  /** Original page numbers to keep whole, overriding every layout. */
+  skipPages?: string;
+  rules?: SplitRule[];
+}
+
+/** Explicit page ranges take priority over parity, regardless of creation order. */
+export function splitResolver<T extends SplitRule>(rules: T[] = []) {
+  const ranges = new Map<number, T>();
+  const odd = rules.find(r => r.scope === "odd");
+  const even = rules.find(r => r.scope === "even");
+  for (const rule of rules) {
+    if (rule.scope !== "range") continue;
+    for (const page of parsePageRanges(rule.pages ?? "")) ranges.set(page, rule);
+  }
+  return (page: number) => ranges.get(page) ?? (page % 2 ? odd : even);
+}
+
+type Bounds = [number, number, number, number];
+
+/** Normalized visual rectangles in reading order. Dimensions include PDF UserUnit. */
+export function splitTiles(opts: SplitLayout, pageNum1: number, sideW: number, sideH: number) {
+  const colCuts = sanitizeCuts(opts.colCuts, opts.columns ?? 3);
+  const rowCuts = sanitizeCuts(opts.rowCuts, opts.rows ?? 1);
+  const nCols = colCuts.length - 1;
+  const nRows = rowCuts.length - 1;
+  const ov = Math.min(72, Math.max(0, Number.isFinite(opts.overlapPt) ? opts.overlapPt! : 0));
+  const rtl = Boolean(opts.rtl);
+  const oddLastColFirst = Boolean(opts.oddLastColFirst);
+
+  const colOrder = buildColumnOrder(nCols, { rtl, oddLastColFirst, pageNum1 });
+
+  const tiles: Array<{ bounds: Bounds; core: Bounds }> = [];
+  for (const i of colOrder) {
+    for (let j = 0; j < nRows; j++) {
+      const u0 = sideW > 0 ? Math.max(0, colCuts[i] - (i > 0 ? ov / 2 / sideW : 0)) : colCuts[i];
+      const u1 =
+        sideW > 0
+          ? Math.min(1, colCuts[i + 1] + (i < nCols - 1 ? ov / 2 / sideW : 0))
+          : colCuts[i + 1];
+      const v0 = sideH > 0 ? Math.max(0, rowCuts[j] - (j > 0 ? ov / 2 / sideH : 0)) : rowCuts[j];
+      const v1 =
+        sideH > 0
+          ? Math.min(1, rowCuts[j + 1] + (j < nRows - 1 ? ov / 2 / sideH : 0))
+          : rowCuts[j + 1];
+      tiles.push({
+        bounds: [u0, u1, v0, v1],
+        core: [colCuts[i], colCuts[i + 1], rowCuts[j], rowCuts[j + 1]],
+      });
+    }
+  }
+  return tiles;
 }
 
 const MAX_SPLITS = 12;
@@ -52,13 +110,13 @@ export function evenCuts(count: number): number[] {
  * Parse a 1-based comma-separated page/range specification (e.g. "1, 8-9").
  * Rejects 0, negative numbers, reversed ranges (e.g. "9-8"), or malformed tokens.
  */
-export function parsePageRanges(spec: string): Set<number> {
+export function parsePageRanges(spec: string, pageCount?: number): Set<number> {
   const out = new Set<number>();
   const trimmed = spec.trim();
   if (!trimmed) return out;
   for (const rawPart of trimmed.split(",")) {
     const part = rawPart.trim();
-    if (!part) continue;
+    if (!part && pageCount === undefined) continue;
     const m = part.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
     if (!m) throw new Error(`Invalid page range token: "${part}"`);
     const start = Number(m[1]);
@@ -68,6 +126,9 @@ export function parsePageRanges(spec: string): Set<number> {
     }
     if (start > endRaw) {
       throw new Error(`Reversed page range: "${part}"`);
+    }
+    if (pageCount !== undefined && endRaw > Math.min(pageCount, MAX_PAGE_RANGE)) {
+      throw new Error("Page range exceeds the document");
     }
     const end = Math.min(endRaw, MAX_PAGE_RANGE);
     for (let p = start; p <= end; p++) out.add(p);
@@ -352,14 +413,8 @@ export async function splitPdfColumns(
   opts: ColumnSplitOptions = {},
   onProgress?: (page: number, total: number) => void,
 ): Promise<Uint8Array> {
-  const colCuts = sanitizeCuts(opts.colCuts, opts.columns ?? 3);
-  const rowCuts = sanitizeCuts(opts.rowCuts, opts.rows ?? 1);
-  const nCols = colCuts.length - 1;
-  const nRows = rowCuts.length - 1;
-  const overlapPt = Math.min(72, Math.max(0, Number.isFinite(opts.overlapPt) ? opts.overlapPt! : 0));
+  const resolve = splitResolver(opts.rules);
   const skip = parsePageRanges(opts.skipPages ?? "");
-  const rtl = Boolean(opts.rtl);
-  const oddLastColFirst = Boolean(opts.oddLastColFirst);
 
   const doc = await PDFDocument.load(input, { updateMetadata: false });
   const ctx = doc.context;
@@ -395,37 +450,21 @@ export async function splitPdfColumns(
     // Each page can use a different number of physical points per user-space unit.
     const unit = node.lookup(PDFName.of("UserUnit"));
     const userUnit = unit instanceof PDFNumber ? unit.asNumber() : 1;
-    const ov = Number.isFinite(userUnit) && userUnit > 0 ? overlapPt / userUnit : overlapPt;
+    const unitScale = Number.isFinite(userUnit) && userUnit > 0 ? userUnit : 1;
     const rot = ((page.getRotation().angle % 360) + 360) % 360;
     const sideW = rot % 180 ? box.height : box.width;
     const sideH = rot % 180 ? box.width : box.height;
-    const colOrder = buildColumnOrder(nCols, { rtl, oddLastColFirst, pageNum1: n + 1 });
-
-    const tiles: Array<{ crop: Tile["box"]; core: Tile["box"] }> = [];
-    for (const i of colOrder) {
-      for (let j = 0; j < nRows; j++) {
-        const u0 = sideW > 0 ? Math.max(0, colCuts[i] - (i > 0 ? ov / 2 / sideW : 0)) : colCuts[i];
-        const u1 =
-          sideW > 0
-            ? Math.min(1, colCuts[i + 1] + (i < nCols - 1 ? ov / 2 / sideW : 0))
-            : colCuts[i + 1];
-        const v0 = sideH > 0 ? Math.max(0, rowCuts[j] - (j > 0 ? ov / 2 / sideH : 0)) : rowCuts[j];
-        const v1 =
-          sideH > 0
-            ? Math.min(1, rowCuts[j + 1] + (j < nRows - 1 ? ov / 2 / sideH : 0))
-            : rowCuts[j + 1];
-        const crop = computeTileBox(box, rot, u0, u1, v0, v1);
-        const core = ov
-          ? computeTileBox(box, rot, colCuts[i], colCuts[i + 1], rowCuts[j], rowCuts[j + 1])
-          : crop;
-        tiles.push({ crop, core });
-      }
-    }
+    const layout = resolve(n + 1)?.layout ?? opts;
+    const tiles = splitTiles(layout, n + 1, sideW * unitScale, sideH * unitScale)
+      .map(({ bounds, core }) => ({
+        crop: computeTileBox(box, rot, ...bounds),
+        core: computeTileBox(box, rot, ...core),
+      }));
 
     const annots = node.Annots();
     const output: Tile[] = [];
     const split: SplitPage = { tiles: output };
-    if (oddLastColFirst && (n + 1) % 2 === 1 && nCols > 1) {
+    if (layout.oddLastColFirst && (n + 1) % 2 === 1 && sanitizeCuts(layout.colCuts, layout.columns ?? 3).length > 2) {
       const { x, y, width, height } = box;
       split.cover = {
         source: visualStart([x, y, x + width, y + height], rot),

@@ -29,6 +29,8 @@ describe("parsePageRanges", () => {
     expect(() => parsePageRanges("0")).toThrow();
     expect(() => parsePageRanges("9-8")).toThrow();
     expect(() => parsePageRanges("1, abc")).toThrow();
+    expect(() => parsePageRanges("2-4", 3)).toThrow();
+    expect(() => parsePageRanges("2,", 3)).toThrow();
   });
 });
 
@@ -70,6 +72,27 @@ describe("splitPdfColumns", () => {
     }
     return doc.save();
   }
+
+  it("uses original page numbers and prioritizes whole pages, ranges, then parity", async () => {
+    const data = await splitPdfColumns(await createTestPdf(5), {
+      skipPages: "3",
+      rules: [
+        { scope: "range", pages: "2-3, 5", layout: { columns: 1, rows: 2 } },
+        { scope: "odd", layout: { columns: 2, colCuts: [0, 0.4, 1], rtl: true, overlapPt: 10 } },
+        { scope: "even", layout: { columns: 1, colCuts: [0.1, 0.9] } },
+      ],
+    });
+    const output = await PDFDocument.load(data);
+    expect(output.getPages().map(p => {
+      const { x, y, width, height } = p.getCropBox();
+      return [x, y, width, height].map(Math.round);
+    })).toEqual([
+      [355, 0, 545, 600], [0, 0, 365, 600],
+      [0, 300, 900, 300], [0, 0, 900, 300],
+      [0, 0, 900, 600], [90, 0, 720, 600],
+      [0, 300, 900, 300], [0, 0, 900, 300],
+    ]);
+  });
 
   it("splits a 2-page PDF into 3 columns × 1 row (6 pages) with exact crop boxes", async () => {
     const src = await createTestPdf(2, 900, 600);

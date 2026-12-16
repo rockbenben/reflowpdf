@@ -98,3 +98,51 @@ it.each(["before", "during", "after"])("keeps cuts and downloaded PDF consistent
   expect(cuts).toEqual(options.split.colCuts.map((x: number) => expect.closeTo(x, 6)));
   expect(screen.getByTestId("download-btn")).toBeTruthy();
 });
+
+it("previews output pages in sequence and returns to the matching layout", async () => {
+  const file = Object.assign(new File([], "paper.pdf"), { arrayBuffer: async () => new ArrayBuffer(0) });
+  const value = {
+    ...DEFAULT_SPLIT_CONFIG,
+    rules: [{
+      scope: "even" as const,
+      layout: { ...DEFAULT_SPLIT_CONFIG, columns: 2, colCuts: [0, 0.4, 1] },
+    }],
+  };
+  const onChange = vi.fn();
+  render(<ColumnSplitEditor file={file} value={value} messages={en} onChange={onChange} />);
+  fireEvent.click(await screen.findByText(en.splitPreview));
+  expect(screen.getByText("1 / 5")).toBeTruthy();
+  expect(screen.queryByRole("slider")).toBeNull();
+  for (let i = 0; i < 3; i++) fireEvent.click(screen.getByText(en.splitNext));
+  expect(screen.getByText("4 / 5")).toBeTruthy();
+  expect(screen.getByText(en.splitSource + " 2")).toBeTruthy();
+  fireEvent.click(screen.getByText(en.splitEdit));
+  expect(screen.getByText("2 / 2")).toBeTruthy();
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText(en.splitPreset4));
+  const next = onChange.mock.calls[0][0];
+  expect(next.columns).toBe(3);
+  expect(next.rules[0].layout.columns).toBe(4);
+});
+
+it("rejects overlapping or out-of-document ranges and accepts a distinct range", async () => {
+  const file = Object.assign(new File([], "paper.pdf"), { arrayBuffer: async () => new ArrayBuffer(0) });
+  const value = {
+    ...DEFAULT_SPLIT_CONFIG,
+    rules: [{ scope: "range" as const, pages: "1", layout: DEFAULT_SPLIT_CONFIG }],
+  };
+  const onChange = vi.fn();
+  render(<ColumnSplitEditor file={file} value={value} messages={en} onChange={onChange} />);
+  fireEvent.click(await screen.findByText(en.splitAddLayout));
+  fireEvent.click(await screen.findByText(en.splitRange));
+  const input = screen.getByLabelText(en.splitRange);
+  for (const pages of ["1-2", "3", "2"]) {
+    fireEvent.change(input, { target: { value: pages } });
+    fireEvent.click(screen.getByText(en.splitAdd));
+    if (pages !== "2") {
+      expect(screen.getByRole("alert").textContent).toBe(en.splitRangeError);
+      expect(onChange).not.toHaveBeenCalled();
+    }
+  }
+  expect(onChange.mock.calls[0][0].rules[1]).toMatchObject({ scope: "range", pages: "2" });
+});

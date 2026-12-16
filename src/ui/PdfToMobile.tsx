@@ -173,6 +173,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const handlePickFile = useCallback(
     (picked: File) => {
       setOriginal(picked);
+      setSplitConfig(prev => prev.rules.length ? { ...prev, rules: [] } : prev);
       setHtmlSource(null);
       setDragOverBar(false);
       reset();
@@ -557,10 +558,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
               key: "split",
               label: (
                 <span className="rp-tab-item">
-                  <span className="rp-tab-label">
-                    <span>{t("layoutSplit")}</span>
-                    <span className="rp-tab-badge">{t("tabSplitTag")}</span>
-                  </span>
+                  <span className="rp-tab-title">{t("layoutSplit")}</span>
                   <span className="rp-tab-sub">{t("tabSplitSub")}</span>
                 </span>
               ),
