@@ -248,10 +248,24 @@ interface Tile {
   tolerance: number;
 }
 
+type Point = [number, number];
+
+function visualStart([left, bottom, right, top]: Tile["box"], rotation: number): Point {
+  return [
+    rotation === 180 || rotation === 270 ? right : left,
+    rotation === 90 || rotation === 180 ? bottom : top,
+  ];
+}
+
+interface SplitPage {
+  tiles: Tile[];
+  cover?: { source: Point; target: Point; margin: number };
+}
+
 // Links, outlines and named destinations all use the same explicit destination
 // arrays. Visit direct children only: indirect objects are enumerated separately,
 // so cyclic page/outline references never cause a recursive walk.
-function remapDestinations(doc: PDFDocument, byPage: Map<PDFRef, Tile[]>) {
+function remapDestinations(doc: PDFDocument, byPage: Map<PDFRef, SplitPage>) {
   function visit(obj: PDFObject) {
     if (obj instanceof PDFDict) {
       for (const child of obj.values()) visit(child);
@@ -259,12 +273,13 @@ function remapDestinations(doc: PDFDocument, byPage: Map<PDFRef, Tile[]>) {
     }
     if (!(obj instanceof PDFArray)) return;
     const page = obj.get(0);
-    const tiles = page instanceof PDFRef ? byPage.get(page) : undefined;
-    if (!tiles || !(obj.get(1) instanceof PDFName)) {
+    const split = page instanceof PDFRef ? byPage.get(page) : undefined;
+    if (!split || !(obj.get(1) instanceof PDFName)) {
       for (let i = 0; i < obj.size(); i++) visit(obj.get(i));
       return;
     }
 
+    const { tiles, cover } = split;
     const coord = (i: number) => {
       const n = obj.lookup(i);
       return n instanceof PDFNumber ? n.asNumber() : undefined;
@@ -275,6 +290,17 @@ function remapDestinations(doc: PDFDocument, byPage: Map<PDFRef, Tile[]>) {
       case "/XYZ":
         x = coord(2);
         y = coord(3);
+        // A page-start XYZ anchor can be inset by a point. Keep it on the
+        // cover (which reuses the source ref), with coordinates inside its crop.
+        if (
+          cover && x !== undefined && y !== undefined &&
+          Math.abs(x - cover.source[0]) <= cover.margin &&
+          Math.abs(y - cover.source[1]) <= cover.margin
+        ) {
+          obj.set(2, PDFNumber.of(cover.target[0]));
+          obj.set(3, PDFNumber.of(cover.target[1]));
+          return;
+        }
         break;
       case "/FitH":
       case "/FitBH":
@@ -298,13 +324,13 @@ function remapDestinations(doc: PDFDocument, byPage: Map<PDFRef, Tile[]>) {
     // Null coordinates leave that axis unconstrained.
     let best = Infinity;
     let bestStarts = -1;
-    for (const { ref, box: [left, bottom, right, top], rotation, tolerance } of tiles) {
+    for (const { ref, box, rotation, tolerance } of tiles) {
+      const [left, bottom, right, top] = box;
       const dx = x === undefined ? 0 : Math.max(left - x, 0, x - right);
       const dy = y === undefined ? 0 : Math.max(bottom - y, 0, y - top);
       // Treat roundoff at a shared edge as zero on both sides before resolving ties.
       const distance = (dx <= tolerance ? 0 : dx * dx) + (dy <= tolerance ? 0 : dy * dy);
-      const startX = rotation === 180 || rotation === 270 ? right : left;
-      const startY = rotation === 90 || rotation === 180 ? bottom : top;
+      const [startX, startY] = visualStart(box, rotation);
       const starts =
         Number(x !== undefined && Math.abs(x - startX) <= tolerance) +
         Number(y !== undefined && Math.abs(y - startY) <= tolerance);
@@ -341,7 +367,7 @@ export async function splitPdfColumns(
   const tree = doc.catalog.Pages();
   const rootRef = doc.catalog.get(PDFName.of("Pages"));
   const kids = ctx.obj([]);
-  const byPage = new Map<PDFRef, Tile[]>();
+  const byPage = new Map<PDFRef, SplitPage>();
   const assigned = new Set<PDFDict>();
 
   for (let n = 0; n < pages.length; n++) {
@@ -398,7 +424,16 @@ export async function splitPdfColumns(
 
     const annots = node.Annots();
     const output: Tile[] = [];
-    byPage.set(page.ref, output);
+    const split: SplitPage = { tiles: output };
+    if (oddLastColFirst && (n + 1) % 2 === 1 && nCols > 1) {
+      const { x, y, width, height } = box;
+      split.cover = {
+        source: visualStart([x, y, x + width, y + height], rot),
+        target: visualStart(tiles[0].crop, rot),
+        margin: 1 / userUnit,
+      };
+    }
+    byPage.set(page.ref, split);
     for (const [k, { crop: t, core }] of tiles.entries()) {
       const leaf = node.clone(ctx);
       const ref = k === 0 ? page.ref : ctx.register(leaf);

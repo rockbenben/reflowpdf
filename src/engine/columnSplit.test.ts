@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { PDFArray, PDFDict, PDFDocument, PDFName, degrees } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString, degrees } from "pdf-lib";
 import {
   evenCuts,
   parsePageRanges,
@@ -156,6 +156,40 @@ describe("splitPdfColumns", () => {
     expect(p270.y).toBeCloseTo(600, 3);
     expect(p270.width).toBeCloseTo(600, 3);
     expect(p270.height).toBeCloseTo(300, 3);
+  });
+
+  it("keeps page-start bookmarks on the cover when odd pages put the last column first", async () => {
+    const doc = await PDFDocument.create();
+    const ctx = doc.context;
+    const first = doc.addPage([792, 612]);
+    doc.addPage([792, 612]);
+    const third = doc.addPage([842, 595]);
+    const section = ctx.register(ctx.obj({
+      Title: PDFString.of("Section"), Dest: [first.ref, "XYZ", 1, 420, null],
+    }));
+    const next = ctx.register(ctx.obj({
+      Title: PDFString.of("Second cover"), Next: section,
+      A: { S: "GoTo", D: [third.ref, "XYZ", 1, 595, null] },
+    }));
+    const start = ctx.register(ctx.obj({
+      Title: PDFString.of("First cover"), Next: next, Dest: [first.ref, "XYZ", 0, 612, null],
+    }));
+    doc.catalog.set(PDFName.of("Outlines"), ctx.obj({ First: start, Last: section, Count: 3 }));
+
+    const data = await splitPdfColumns(await doc.save(), { columns: 3, oddLastColFirst: true });
+    const task = getDocument({ data });
+    try {
+      const pdf = await task.promise;
+      const outline = await pdf.getOutline();
+      const pages = await Promise.all(outline.map(async ({ dest }) => {
+        if (!Array.isArray(dest)) throw new Error("Missing explicit destination");
+        return (await pdf.getPageIndex(dest[0])) + 1;
+      }));
+      expect(pages).toEqual([1, 7, 2]);
+      expect(outline[0].dest).toEqual([expect.anything(), { name: "XYZ" }, 528, 612, null]);
+    } finally {
+      await task.destroy();
+    }
   });
 
   it("reparents overlapping links and redirects links and bookmarks by destination coordinates", async () => {
