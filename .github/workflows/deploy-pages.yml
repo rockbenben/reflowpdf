@@ -63,7 +63,7 @@ jobs:
             exit 1
           fi
           if [ -z "$VITE_ENGINE_BASE_URL" ]; then
-            test -s sandbox-dist/k2pdfopt.mjs
+            cmp sandbox-dist/k2pdfopt-*.js dist/k2pdfopt.mjs
             cat sandbox-dist/assets/k2pdfopt-*.bin | cmp - dist/k2pdfopt.wasm
           fi
           for f in index.html en/index.html zh/index.html ar/index.html hu/index.html sitemap.xml robots.txt edgeone.json og-image.png og-image-en.png favicon.ico favicon.svg apple-touch-icon.png .nojekyll; do

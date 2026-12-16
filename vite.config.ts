@@ -19,8 +19,12 @@ const engineBaseUrl = process.env.VITE_ENGINE_BASE_URL?.trim() || "";
 function engineAssets() {
   const assets: Record<string, Buffer> = {};
   const parts: { path: string; size: number }[] = [];
+  let moduleFile = "k2pdfopt.mjs";
   if (!engineBaseUrl && existsSync("dist/k2pdfopt.wasm")) {
-    assets["k2pdfopt.mjs"] = readFileSync("dist/k2pdfopt.mjs");
+    // EdgeOne serves .mjs as application/octet-stream, which module workers reject.
+    const glue = readFileSync("dist/k2pdfopt.mjs");
+    moduleFile = `k2pdfopt-${createHash("sha256").update(glue).digest("hex").slice(0, 16)}.js`;
+    assets[moduleFile] = glue;
     const wasm = readFileSync("dist/k2pdfopt.wasm");
     const chunkSize = 20 * 1024 * 1024;
     const hash = createHash("sha256").update(wasm).digest("hex").slice(0, 16);
@@ -31,11 +35,12 @@ function engineAssets() {
       parts.push({ path, size: chunk.length });
     }
   }
-  return { assets, parts };
+  return { assets, parts, moduleFile };
 }
 
 export default defineConfig(({ command }) => {
-  const { assets, parts } = command === "build" ? engineAssets() : { assets: {}, parts: [] };
+  const { assets, parts, moduleFile } = command === "build"
+    ? engineAssets() : { assets: {}, parts: [], moduleFile: "k2pdfopt.mjs" };
   return {
     root: "sandbox",
     base: "./",
@@ -69,6 +74,7 @@ export default defineConfig(({ command }) => {
       __REPO_URL__: JSON.stringify(repoUrl),
       __SITE_URL__: JSON.stringify(siteUrl),
       __ENGINE_BASE_URL__: JSON.stringify(engineBaseUrl),
+      __ENGINE_MODULE_FILE__: JSON.stringify(moduleFile),
       __ENGINE_PARTS__: JSON.stringify(parts),
     },
     server: { fs: { allow: [".."] } },

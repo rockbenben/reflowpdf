@@ -24,19 +24,20 @@ import "./design.css";
 declare const __REPO_URL__: string;
 declare const __SITE_URL__: string;
 declare const __ENGINE_BASE_URL__: string;
+declare const __ENGINE_MODULE_FILE__: string;
 
 const { locale: initialLocale, basePath } = parseLocaleFromPath(
   location.pathname,
   document.querySelector('meta[name="rp-locale"]')?.getAttribute("content"),
 );
 
-// Resolve k2pdfopt.mjs relative to the deployment root (not the locale subpath like /ja/)
+// Resolve the engine module relative to the deployment root (not the locale subpath like /ja/)
 // or from an explicit CDN/origin override via VITE_ENGINE_BASE_URL.
 const engineBaseUrl =
   typeof __ENGINE_BASE_URL__ === "string" && __ENGINE_BASE_URL__.trim()
     ? __ENGINE_BASE_URL__.trim()
     : new URL(basePath, location.origin).href;
-const moduleUrl = new URL("k2pdfopt.mjs", engineBaseUrl).href;
+const moduleUrl = new URL(__ENGINE_MODULE_FILE__, engineBaseUrl).href;
 
 const engineConfig: ConvertPdfConfig = {
   moduleUrl,
