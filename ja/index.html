@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="rp-locale" content="ja" />
+    <meta name="rp-root" content="../" />
+    <title>ReflowPDF — PDF 拡大・リフロー（スマホ向け）</title>
+    <meta name="description" content="多段組み PDF をスマホの縦画面で読みやすく拡大・リフロー・無劣化分割。ファイルはアップロードせずブラウザ内でローカル完結（k2pdfopt WASM）。" />
+    <link rel="canonical" href="https://pdf.newzone.top/ja/" />
+    <link rel="alternate" hreflang="en" href="https://pdf.newzone.top/en/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://pdf.newzone.top/zh/" />
+    <link rel="alternate" hreflang="zh-Hant" href="https://pdf.newzone.top/zh-hant/" />
+    <link rel="alternate" hreflang="ja" href="https://pdf.newzone.top/ja/" />
+    <link rel="alternate" hreflang="ko" href="https://pdf.newzone.top/ko/" />
+    <link rel="alternate" hreflang="es" href="https://pdf.newzone.top/es/" />
+    <link rel="alternate" hreflang="pt-BR" href="https://pdf.newzone.top/pt/" />
+    <link rel="alternate" hreflang="fr" href="https://pdf.newzone.top/fr/" />
+    <link rel="alternate" hreflang="de" href="https://pdf.newzone.top/de/" />
+    <link rel="alternate" hreflang="it" href="https://pdf.newzone.top/it/" />
+    <link rel="alternate" hreflang="ru" href="https://pdf.newzone.top/ru/" />
+    <link rel="alternate" hreflang="ar" href="https://pdf.newzone.top/ar/" />
+    <link rel="alternate" hreflang="hi" href="https://pdf.newzone.top/hi/" />
+    <link rel="alternate" hreflang="id" href="https://pdf.newzone.top/id/" />
+    <link rel="alternate" hreflang="th" href="https://pdf.newzone.top/th/" />
+    <link rel="alternate" hreflang="tr" href="https://pdf.newzone.top/tr/" />
+    <link rel="alternate" hreflang="vi" href="https://pdf.newzone.top/vi/" />
+    <link rel="alternate" hreflang="bn" href="https://pdf.newzone.top/bn/" />
+    <link rel="alternate" hreflang="hu" href="https://pdf.newzone.top/hu/" />
+    <link rel="alternate" hreflang="x-default" href="https://pdf.newzone.top/en/" />
+    <link rel="icon" href="../favicon.ico" sizes="any" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ReflowPDF" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="zh_TW" />
+    <meta property="og:locale:alternate" content="ko_KR" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="it_IT" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="ar_SA" />
+    <meta property="og:locale:alternate" content="hi_IN" />
+    <meta property="og:locale:alternate" content="id_ID" />
+    <meta property="og:locale:alternate" content="th_TH" />
+    <meta property="og:locale:alternate" content="tr_TR" />
+    <meta property="og:locale:alternate" content="vi_VN" />
+    <meta property="og:locale:alternate" content="bn_BD" />
+    <meta property="og:locale:alternate" content="hu_HU" />
+    <meta property="og:title" content="ReflowPDF — PDF 拡大・リフロー（スマホ向け）" />
+    <meta property="og:description" content="多段組み PDF をスマホの縦画面で読みやすく拡大・リフロー・無劣化分割。ファイルはアップロードせずブラウザ内でローカル完結（k2pdfopt WASM）。" />
+    <meta property="og:url" content="https://pdf.newzone.top/ja/" />
+    <meta property="og:image" content="https://pdf.newzone.top/og-image-en.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="ReflowPDF：2段組論文の小さい文字をスマホで読みやすいサイズに拡大" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ReflowPDF — PDF 拡大・リフロー（スマホ向け）" />
+    <meta name="twitter:description" content="多段組み PDF をスマホの縦画面で読みやすく拡大・リフロー・無劣化分割。ファイルはアップロードせずブラウザ内でローカル完結（k2pdfopt WASM）。" />
+    <meta name="twitter:image" content="https://pdf.newzone.top/og-image-en.png" />
+    <meta name="twitter:image:alt" content="ReflowPDF：2段組論文の小さい文字をスマホで読みやすいサイズに拡大" />
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "ReflowPDF",
+  "url": "https://pdf.newzone.top/ja/",
+  "description": "多段組み PDF をスマホの縦画面で読みやすく拡大・リフロー・無劣化分割。ファイルはアップロードせずブラウザ内でローカル完結（k2pdfopt WASM）。",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Any (modern web browser)",
+  "inLanguage": "ja",
+  "browserRequirements": "Requires WebAssembly and a Web Worker",
+  "featureList": [
+    "段組み拡大",
+    "ハイブリッド",
+    "原版維持",
+    "文字リフロー",
+    "段組分割",
+    "ブラウザ内ローカル変換・送信なし"
+  ],
+  "codeRepository": "https://github.com/rockbenben/reflowpdf",
+  "author": {
+    "@type": "Organization",
+    "name": "rockbenben",
+    "url": "https://github.com/rockbenben"
+  }
+}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body { margin: 0; background: #f5f7fa; font-family: system-ui, sans-serif; color: #111820; }
+    </style>
+    <script type="module" crossorigin src="../assets/index-B3wyYGnN.js"></script>
+    <link rel="stylesheet" crossorigin href="../assets/index-i_z-sudk.css">
+  </head>
+  <body>
+    <div id="root">
+      <main class="rp">
+        <header class="rp-top">
+          <div class="rp-brand"><span>ReflowPDF</span></div>
+          <span class="rp-trust-pill">ローカル処理 · 送信なし</span>
+        </header>
+        <section class="rp-intro">
+          <h1 class="rp-h1">横幅の広い PDF をスマホで読みやすい縦表示へ</h1>
+          <p class="rp-lede">段組み自動拡大・スマートリフロー・ドラッグによる無劣化分割をすべてブラウザ内で実行します。</p>
+        </section>
+        <section aria-label="レイアウト方式">
+          <h2>レイアウト方式</h2>
+          <ul>
+            <li><strong>段組み拡大</strong>: 図表や色を保ったまま段組みを自動検出し、各段を 1 ページに拡大します。図・表・数式が崩れず読む順序も維持。2 段組み論文に最適（全幅 1 段は画面幅に合わせるのみで文字はあまり大きくなりません）。</li>
+            <li><strong>ハイブリッド</strong>: ページごとに分割：2 段領域はベクター拡大を維持し、全幅領域（タイトル・要旨）は大きな文字へ変換。全幅見出し＋2 段本文の論文に最適です。純粋な 1 段ページはリフローと同等、スキャンは段組み拡大にフォールバックします。</li>
+            <li><strong>原版維持</strong>: 1 ページ対 1 ページで画面幅に合わせて縮小します。ベクターと色を忠実に再現しますが文字は小さめ。元の組版確認向けです。</li>
+            <li><strong>文字リフロー</strong>: テキストを 1 列の大文字に組み替えます。文字は最大で読みやすい一方、ラスタライズ・モノクロ化・容量増となり複雑な表や段組みが崩れる場合があります。テキスト主体の長文向けです。</li>
+            <li><strong>段組分割</strong>: ベクター無劣化分割（36MB エンジン不要・即座に実行）：列数・行数を指定し、赤い分割線をドラッグして不均等な段や余白を調整。選択可能な文字・色・リンク・しおりを保持し、3〜4 段組や三つ折り冊子に最適です。</li>
+          </ul>
+        </section>
+        <nav aria-label="言語を選択">
+          <a href="../en/" hreflang="en" lang="en" dir="ltr">English</a> · <a href="../zh/" hreflang="zh-CN" lang="zh-CN" dir="ltr">简体中文</a> · <a href="../zh-hant/" hreflang="zh-Hant" lang="zh-TW" dir="ltr">繁體中文</a> · <a href="../ja/" hreflang="ja" lang="ja" dir="ltr">日本語</a> · <a href="../ko/" hreflang="ko" lang="ko" dir="ltr">한국어</a> · <a href="../es/" hreflang="es" lang="es" dir="ltr">Español</a> · <a href="../pt/" hreflang="pt-BR" lang="pt-BR" dir="ltr">Português (BR)</a> · <a href="../fr/" hreflang="fr" lang="fr" dir="ltr">Français</a> · <a href="../de/" hreflang="de" lang="de" dir="ltr">Deutsch</a> · <a href="../it/" hreflang="it" lang="it" dir="ltr">Italiano</a> · <a href="../ru/" hreflang="ru" lang="ru" dir="ltr">Русский</a> · <a href="../ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a> · <a href="../hi/" hreflang="hi" lang="hi" dir="ltr">हिन्दी</a> · <a href="../id/" hreflang="id" lang="id" dir="ltr">Bahasa Indonesia</a> · <a href="../th/" hreflang="th" lang="th" dir="ltr">ไทย</a> · <a href="../tr/" hreflang="tr" lang="tr" dir="ltr">Türkçe</a> · <a href="../vi/" hreflang="vi" lang="vi" dir="ltr">Tiếng Việt</a> · <a href="../bn/" hreflang="bn" lang="bn" dir="ltr">বাংলা</a> · <a href="../hu/" hreflang="hu" lang="hu" dir="ltr">Magyar</a>
+        </nav>
+      </main>
+    </div>
+  </body>
+</html>

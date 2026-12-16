@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="hi" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="rp-locale" content="hi" />
+    <meta name="rp-root" content="../" />
+    <title>ReflowPDF — फ़ोन पर पढ़ने के लिए PDF बड़ा व रीफ़्लो करें</title>
+    <meta name="description" content="मल्टी-कॉलम PDF को फ़ोन के लिए बड़ा, रीफ़्लो या विभाजित करें। बिना अपलोड ब्राउज़र में स्थानीय रूपांतरण (k2pdfopt WASM)।" />
+    <link rel="canonical" href="https://pdf.newzone.top/hi/" />
+    <link rel="alternate" hreflang="en" href="https://pdf.newzone.top/en/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://pdf.newzone.top/zh/" />
+    <link rel="alternate" hreflang="zh-Hant" href="https://pdf.newzone.top/zh-hant/" />
+    <link rel="alternate" hreflang="ja" href="https://pdf.newzone.top/ja/" />
+    <link rel="alternate" hreflang="ko" href="https://pdf.newzone.top/ko/" />
+    <link rel="alternate" hreflang="es" href="https://pdf.newzone.top/es/" />
+    <link rel="alternate" hreflang="pt-BR" href="https://pdf.newzone.top/pt/" />
+    <link rel="alternate" hreflang="fr" href="https://pdf.newzone.top/fr/" />
+    <link rel="alternate" hreflang="de" href="https://pdf.newzone.top/de/" />
+    <link rel="alternate" hreflang="it" href="https://pdf.newzone.top/it/" />
+    <link rel="alternate" hreflang="ru" href="https://pdf.newzone.top/ru/" />
+    <link rel="alternate" hreflang="ar" href="https://pdf.newzone.top/ar/" />
+    <link rel="alternate" hreflang="hi" href="https://pdf.newzone.top/hi/" />
+    <link rel="alternate" hreflang="id" href="https://pdf.newzone.top/id/" />
+    <link rel="alternate" hreflang="th" href="https://pdf.newzone.top/th/" />
+    <link rel="alternate" hreflang="tr" href="https://pdf.newzone.top/tr/" />
+    <link rel="alternate" hreflang="vi" href="https://pdf.newzone.top/vi/" />
+    <link rel="alternate" hreflang="bn" href="https://pdf.newzone.top/bn/" />
+    <link rel="alternate" hreflang="hu" href="https://pdf.newzone.top/hu/" />
+    <link rel="alternate" hreflang="x-default" href="https://pdf.newzone.top/en/" />
+    <link rel="icon" href="../favicon.ico" sizes="any" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ReflowPDF" />
+    <meta property="og:locale" content="hi_IN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="zh_TW" />
+    <meta property="og:locale:alternate" content="ja_JP" />
+    <meta property="og:locale:alternate" content="ko_KR" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="it_IT" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="ar_SA" />
+    <meta property="og:locale:alternate" content="id_ID" />
+    <meta property="og:locale:alternate" content="th_TH" />
+    <meta property="og:locale:alternate" content="tr_TR" />
+    <meta property="og:locale:alternate" content="vi_VN" />
+    <meta property="og:locale:alternate" content="bn_BD" />
+    <meta property="og:locale:alternate" content="hu_HU" />
+    <meta property="og:title" content="ReflowPDF — फ़ोन पर पढ़ने के लिए PDF बड़ा व रीफ़्लो करें" />
+    <meta property="og:description" content="मल्टी-कॉलम PDF को फ़ोन के लिए बड़ा, रीफ़्लो या विभाजित करें। बिना अपलोड ब्राउज़र में स्थानीय रूपांतरण (k2pdfopt WASM)।" />
+    <meta property="og:url" content="https://pdf.newzone.top/hi/" />
+    <meta property="og:image" content="https://pdf.newzone.top/og-image-en.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="ReflowPDF दो-कॉलम पेपर के छोटे टेक्स्ट को फ़ोन पर पढ़ने लायक बड़े आकार में दिखाते हुए" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ReflowPDF — फ़ोन पर पढ़ने के लिए PDF बड़ा व रीफ़्लो करें" />
+    <meta name="twitter:description" content="मल्टी-कॉलम PDF को फ़ोन के लिए बड़ा, रीफ़्लो या विभाजित करें। बिना अपलोड ब्राउज़र में स्थानीय रूपांतरण (k2pdfopt WASM)।" />
+    <meta name="twitter:image" content="https://pdf.newzone.top/og-image-en.png" />
+    <meta name="twitter:image:alt" content="ReflowPDF दो-कॉलम पेपर के छोटे टेक्स्ट को फ़ोन पर पढ़ने लायक बड़े आकार में दिखाते हुए" />
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "ReflowPDF",
+  "url": "https://pdf.newzone.top/hi/",
+  "description": "मल्टी-कॉलम PDF को फ़ोन के लिए बड़ा, रीफ़्लो या विभाजित करें। बिना अपलोड ब्राउज़र में स्थानीय रूपांतरण (k2pdfopt WASM)।",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Any (modern web browser)",
+  "inLanguage": "hi",
+  "browserRequirements": "Requires WebAssembly and a Web Worker",
+  "featureList": [
+    "बड़ा करें",
+    "स्मार्ट हाइब्रिड",
+    "लेआउट बनाए रखें",
+    "टेक्स्ट रीफ़्लो",
+    "कॉलम विभाजन",
+    "बिना अपलोड ब्राउज़र में स्थानीय रूपांतरण"
+  ],
+  "codeRepository": "https://github.com/rockbenben/reflowpdf",
+  "author": {
+    "@type": "Organization",
+    "name": "rockbenben",
+    "url": "https://github.com/rockbenben"
+  }
+}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body { margin: 0; background: #f5f7fa; font-family: system-ui, sans-serif; color: #111820; }
+    </style>
+    <script type="module" crossorigin src="../assets/index-B3wyYGnN.js"></script>
+    <link rel="stylesheet" crossorigin href="../assets/index-i_z-sudk.css">
+  </head>
+  <body>
+    <div id="root">
+      <main class="rp">
+        <header class="rp-top">
+          <div class="rp-brand"><span>ReflowPDF</span></div>
+          <span class="rp-trust-pill">ब्राउज़र में स्थानीय · कोई अपलोड नहीं</span>
+        </header>
+        <section class="rp-intro">
+          <h1 class="rp-h1">चौड़ी PDF फ़ाइलों को फ़ोन पर आसानी से पढ़ें</h1>
+          <p class="rp-lede">कॉलम बड़ा करें, पेज स्मार्ट रीफ़्लो करें या बिना नुकसान कट रेखाएँ खींचें — 100% ब्राउज़र में।</p>
+        </section>
+        <section aria-label="लेआउट">
+          <h2>लेआउट</h2>
+          <ul>
+            <li><strong>बड़ा करें</strong>: मूल टेक्स्ट, रंग और चित्र सुरक्षित रखता है; कॉलम पहचानकर हर कॉलम को एक पेज पर बड़ा करता है — तालिकाएँ, समीकरण और पढ़ने का क्रम बना रहता है। मल्टी-कॉलम पेपर के लिए श्रेष्ठ।</li>
+            <li><strong>स्मार्ट हाइब्रिड</strong>: पेज-दर-पेज विभाजन: दो-कॉलम हिस्से वेक्टर में बड़े रहते हैं, जबकि पूरी चौड़ाई वाले हिस्से (शीर्षक/सारांश) बड़े टेक्स्ट में बदलते हैं। सिंगल-कॉलम पेज रीफ़्लो और स्कैन बड़ा करें पर लौटते हैं।</li>
+            <li><strong>लेआउट बनाए रखें</strong>: हर पेज को फ़ोन की चौड़ाई के अनुसार स्केल करता है — वेक्टर और रंग सटीक रहते हैं, पर अक्षर छोटे दिखते हैं। मूल लेआउट जांचने के लिए उपयुक्त।</li>
+            <li><strong>टेक्स्ट रीफ़्लो</strong>: टेक्स्ट को एक बड़े-फ़ॉन्ट कॉलम में सजाता है — सबसे बड़ा और पठनीय, पर पेज रास्टराइज़ हो जाते हैं, रंग हटते हैं और जटिल तालिकाएँ बिगड़ सकती हैं। केवल सादे गद्य के लिए।</li>
+            <li><strong>कॉलम विभाजन</strong>: बिना गुणवत्ता हानि वेक्टर विभाजन (36MB इंजन डाउनलोड नहीं, तुरंत): कॉलम/पंक्तियाँ चुनें और लाल रेखाएँ खींचकर असमान कॉलम या मार्जिन काटें — टेक्स्ट, रंग, लिंक और बुकमार्क सुरक्षित रहते हैं।</li>
+          </ul>
+        </section>
+        <nav aria-label="भाषा चुनें">
+          <a href="../en/" hreflang="en" lang="en" dir="ltr">English</a> · <a href="../zh/" hreflang="zh-CN" lang="zh-CN" dir="ltr">简体中文</a> · <a href="../zh-hant/" hreflang="zh-Hant" lang="zh-TW" dir="ltr">繁體中文</a> · <a href="../ja/" hreflang="ja" lang="ja" dir="ltr">日本語</a> · <a href="../ko/" hreflang="ko" lang="ko" dir="ltr">한국어</a> · <a href="../es/" hreflang="es" lang="es" dir="ltr">Español</a> · <a href="../pt/" hreflang="pt-BR" lang="pt-BR" dir="ltr">Português (BR)</a> · <a href="../fr/" hreflang="fr" lang="fr" dir="ltr">Français</a> · <a href="../de/" hreflang="de" lang="de" dir="ltr">Deutsch</a> · <a href="../it/" hreflang="it" lang="it" dir="ltr">Italiano</a> · <a href="../ru/" hreflang="ru" lang="ru" dir="ltr">Русский</a> · <a href="../ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a> · <a href="../hi/" hreflang="hi" lang="hi" dir="ltr">हिन्दी</a> · <a href="../id/" hreflang="id" lang="id" dir="ltr">Bahasa Indonesia</a> · <a href="../th/" hreflang="th" lang="th" dir="ltr">ไทย</a> · <a href="../tr/" hreflang="tr" lang="tr" dir="ltr">Türkçe</a> · <a href="../vi/" hreflang="vi" lang="vi" dir="ltr">Tiếng Việt</a> · <a href="../bn/" hreflang="bn" lang="bn" dir="ltr">বাংলা</a> · <a href="../hu/" hreflang="hu" lang="hu" dir="ltr">Magyar</a>
+        </nav>
+      </main>
+    </div>
+  </body>
+</html>

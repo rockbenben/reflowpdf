@@ -1,0 +1,1 @@
+import{t as e}from"./es-BTioKQFE.js";async function t(t){if(t.length===0)throw Error(`mergePdfs: no parts to merge`);let n=await e.create();for(let r of t){let t=await e.load(r),i=await n.copyPages(t,t.getPageIndices());for(let e of i)n.addPage(e)}return n.save()}export{t as mergePdfs};

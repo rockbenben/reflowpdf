@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, follow" />
+    <title>ReflowPDF — Enlarge &amp; Reflow PDFs for Phone</title>
+    <link rel="canonical" href="https://pdf.newzone.top/en/" />
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <script>(function () {
+      const supported = ["en","zh","zh-hant","ja","ko","es","pt","fr","de","it","ru","ar","hi","id","th","tr","vi","bn","hu"];
+      let saved;
+      try {
+        saved = localStorage.getItem("ui-locale");
+      } catch {} // Restricted storage still permits browser language detection.
+      const languages = navigator.languages?.length ? navigator.languages : [navigator.language || ""];
+      const target = supported.includes(saved) ? saved :
+        (function resolveLanguage                  (
+  candidates                   ,
+  supported              ,
+  fallback   ,
+)    {
+  for (const raw of candidates) {
+    const tag = raw.trim().toLowerCase().replace(/_/g, "-");
+    const [primary, variant] = tag.split("-");
+    let code = primary;
+    if (primary === "zh") {
+      if (["hant", "tw", "hk", "mo"].includes(variant)) code = "zh-hant";
+    } else if (primary === "in") {
+      code = "id";
+    }
+    const match = supported.find((item) => item === tag || item === code);
+    if (match) return match;
+  }
+  return fallback;
+})(languages, supported, "en");
+      const base = location.pathname.replace(/index\.html?$/i, "").replace(/\/?$/, "/");
+      location.replace(base + target + "/" + location.search + location.hash);
+    })();</script>
+    <meta http-equiv="refresh" content="0;url=./en/" />
+    <style>
+      body { margin: 0; padding: 24px; background: #f5f7fa; font-family: system-ui, sans-serif; color: #111820; }
+      a { color: #1664c0; }
+      nav { margin-top: 12px; line-height: 1.8; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <p><a href="./en/">Redirecting to ReflowPDF…</a></p>
+    <nav aria-label="Select language">
+      <a href="./en/" hreflang="en" lang="en" dir="ltr">English</a> · <a href="./zh/" hreflang="zh-CN" lang="zh-CN" dir="ltr">简体中文</a> · <a href="./zh-hant/" hreflang="zh-Hant" lang="zh-TW" dir="ltr">繁體中文</a> · <a href="./ja/" hreflang="ja" lang="ja" dir="ltr">日本語</a> · <a href="./ko/" hreflang="ko" lang="ko" dir="ltr">한국어</a> · <a href="./es/" hreflang="es" lang="es" dir="ltr">Español</a> · <a href="./pt/" hreflang="pt-BR" lang="pt-BR" dir="ltr">Português (BR)</a> · <a href="./fr/" hreflang="fr" lang="fr" dir="ltr">Français</a> · <a href="./de/" hreflang="de" lang="de" dir="ltr">Deutsch</a> · <a href="./it/" hreflang="it" lang="it" dir="ltr">Italiano</a> · <a href="./ru/" hreflang="ru" lang="ru" dir="ltr">Русский</a> · <a href="./ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a> · <a href="./hi/" hreflang="hi" lang="hi" dir="ltr">हिन्दी</a> · <a href="./id/" hreflang="id" lang="id" dir="ltr">Bahasa Indonesia</a> · <a href="./th/" hreflang="th" lang="th" dir="ltr">ไทย</a> · <a href="./tr/" hreflang="tr" lang="tr" dir="ltr">Türkçe</a> · <a href="./vi/" hreflang="vi" lang="vi" dir="ltr">Tiếng Việt</a> · <a href="./bn/" hreflang="bn" lang="bn" dir="ltr">বাংলা</a> · <a href="./hu/" hreflang="hu" lang="hu" dir="ltr">Magyar</a>
+    </nav>
+  </body>
+</html>

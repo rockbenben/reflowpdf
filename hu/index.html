@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="hu" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="rp-locale" content="hu" />
+    <meta name="rp-root" content="../" />
+    <title>ReflowPDF — PDF nagyítása és újratördelése telefonra</title>
+    <meta name="description" content="Többoszlopos PDF-ek nagyítása, újratördelése vagy darabolása telefonos álló olvasáshoz közvetlenül a böngészőben. A fájlok helyben maradnak (k2pdfopt WASM)." />
+    <link rel="canonical" href="https://pdf.newzone.top/hu/" />
+    <link rel="alternate" hreflang="en" href="https://pdf.newzone.top/en/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://pdf.newzone.top/zh/" />
+    <link rel="alternate" hreflang="zh-Hant" href="https://pdf.newzone.top/zh-hant/" />
+    <link rel="alternate" hreflang="ja" href="https://pdf.newzone.top/ja/" />
+    <link rel="alternate" hreflang="ko" href="https://pdf.newzone.top/ko/" />
+    <link rel="alternate" hreflang="es" href="https://pdf.newzone.top/es/" />
+    <link rel="alternate" hreflang="pt-BR" href="https://pdf.newzone.top/pt/" />
+    <link rel="alternate" hreflang="fr" href="https://pdf.newzone.top/fr/" />
+    <link rel="alternate" hreflang="de" href="https://pdf.newzone.top/de/" />
+    <link rel="alternate" hreflang="it" href="https://pdf.newzone.top/it/" />
+    <link rel="alternate" hreflang="ru" href="https://pdf.newzone.top/ru/" />
+    <link rel="alternate" hreflang="ar" href="https://pdf.newzone.top/ar/" />
+    <link rel="alternate" hreflang="hi" href="https://pdf.newzone.top/hi/" />
+    <link rel="alternate" hreflang="id" href="https://pdf.newzone.top/id/" />
+    <link rel="alternate" hreflang="th" href="https://pdf.newzone.top/th/" />
+    <link rel="alternate" hreflang="tr" href="https://pdf.newzone.top/tr/" />
+    <link rel="alternate" hreflang="vi" href="https://pdf.newzone.top/vi/" />
+    <link rel="alternate" hreflang="bn" href="https://pdf.newzone.top/bn/" />
+    <link rel="alternate" hreflang="hu" href="https://pdf.newzone.top/hu/" />
+    <link rel="alternate" hreflang="x-default" href="https://pdf.newzone.top/en/" />
+    <link rel="icon" href="../favicon.ico" sizes="any" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ReflowPDF" />
+    <meta property="og:locale" content="hu_HU" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="zh_TW" />
+    <meta property="og:locale:alternate" content="ja_JP" />
+    <meta property="og:locale:alternate" content="ko_KR" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="it_IT" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="ar_SA" />
+    <meta property="og:locale:alternate" content="hi_IN" />
+    <meta property="og:locale:alternate" content="id_ID" />
+    <meta property="og:locale:alternate" content="th_TH" />
+    <meta property="og:locale:alternate" content="tr_TR" />
+    <meta property="og:locale:alternate" content="vi_VN" />
+    <meta property="og:locale:alternate" content="bn_BD" />
+    <meta property="og:title" content="ReflowPDF — PDF nagyítása és újratördelése telefonra" />
+    <meta property="og:description" content="Többoszlopos PDF-ek nagyítása, újratördelése vagy darabolása telefonos álló olvasáshoz közvetlenül a böngészőben. A fájlok helyben maradnak (k2pdfopt WASM)." />
+    <meta property="og:url" content="https://pdf.newzone.top/hu/" />
+    <meta property="og:image" content="https://pdf.newzone.top/og-image-en.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A ReflowPDF olvasható mobilméretűre nagyítja egy kétoszlopos tanulmány apró szövegét" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ReflowPDF — PDF nagyítása és újratördelése telefonra" />
+    <meta name="twitter:description" content="Többoszlopos PDF-ek nagyítása, újratördelése vagy darabolása telefonos álló olvasáshoz közvetlenül a böngészőben. A fájlok helyben maradnak (k2pdfopt WASM)." />
+    <meta name="twitter:image" content="https://pdf.newzone.top/og-image-en.png" />
+    <meta name="twitter:image:alt" content="A ReflowPDF olvasható mobilméretűre nagyítja egy kétoszlopos tanulmány apró szövegét" />
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "ReflowPDF",
+  "url": "https://pdf.newzone.top/hu/",
+  "description": "Többoszlopos PDF-ek nagyítása, újratördelése vagy darabolása telefonos álló olvasáshoz közvetlenül a böngészőben. A fájlok helyben maradnak (k2pdfopt WASM).",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Any (modern web browser)",
+  "inLanguage": "hu",
+  "browserRequirements": "Requires WebAssembly and a Web Worker",
+  "featureList": [
+    "Nagyítás",
+    "Intelligens hibrid",
+    "Elrendezés megtartása",
+    "Szöveg újratördelése",
+    "Oszlopvágás",
+    "Helyi böngészős konvertálás, feltöltés nélkül"
+  ],
+  "codeRepository": "https://github.com/rockbenben/reflowpdf",
+  "author": {
+    "@type": "Organization",
+    "name": "rockbenben",
+    "url": "https://github.com/rockbenben"
+  }
+}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body { margin: 0; background: #f5f7fa; font-family: system-ui, sans-serif; color: #111820; }
+    </style>
+    <script type="module" crossorigin src="../assets/index-B3wyYGnN.js"></script>
+    <link rel="stylesheet" crossorigin href="../assets/index-i_z-sudk.css">
+  </head>
+  <body>
+    <div id="root">
+      <main class="rp">
+        <header class="rp-top">
+          <div class="rp-brand"><span>ReflowPDF</span></div>
+          <span class="rp-trust-pill">Helyben a böngészőben · Feltöltés nélkül</span>
+        </header>
+        <section class="rp-intro">
+          <h1 class="rp-h1">Olvass széles PDF-eket könnyedén a telefonodon</h1>
+          <p class="rp-lede">Oszlopok nagyítása, intelligens újratördelés vagy veszteségmentes vágás húzható vonalakkal — 100%-ban a böngésződben.</p>
+        </section>
+        <section aria-label="Elrendezés">
+          <h2>Elrendezés</h2>
+          <ul>
+            <li><strong>Nagyítás</strong>: Megtartja az eredeti szöveget, színeket és ábrákat; automatikusan felismeri az oszlopokat és mindegyiket külön oldalra nagyítja — az ábrák, táblázatok és képletek egyben maradnak, az olvasási sorrend megmarad. Ideális többoszlopos tanulmányokhoz; egy teljes szélességű egyoszlopos oldal csak szélességre igazodik (a betű nem nő).</li>
+            <li><strong>Intelligens hibrid</strong>: Oldalankénti bontás: a kétoszlopos részek nagyított vektorként maradnak, a teljes szélességű részek (cím/összefoglaló) nagy szöveggé válnak. Ideális vegyes elrendezésű oldalakhoz; a tisztán egyoszlopos oldal átáll újratördelésre. Csak digitális PDF-ekhez; a szkennelt oldalak Nagyítás módra váltanak.</li>
+            <li><strong>Elrendezés megtartása</strong>: Oldalanként egy oldal, a teljes lap telefonos szélességre kicsinyítve — vektoros és színes, leghűbb nézet, de a betű kicsi marad. Legjobb hű előnézethez telefonon.</li>
+            <li><strong>Szöveg újratördelése</strong>: Egyetlen nagy betűs oszlopba tördeli a szöveget — ez a legjobban olvasható, de raszterizál, elveszíti a színeket és nagyobb fájlt ad; megbontja az elrendezést, és összekeverheti a bonyolult táblázatokat vagy kétoszlopos szöveget. Csak folyószöveghez ajánlott.</li>
+            <li><strong>Oszlopvágás</strong>: Veszteségmentes vektoros darabolás (36 MB-os motorletöltés nélkül, azonnal): állíts be oszlopokat/sorokat, és húzd a vágóvonalakat az eltérő oszlopokhoz vagy a margók levágásához — megőrzi a kijelölhető szöveget, színeket, hivatkozásokat és könyvjelzőket. Kiváló 3–4 oszlopos PDF-ekhez és háromrétű prospektusokhoz.</li>
+          </ul>
+        </section>
+        <nav aria-label="Nyelv kiválasztása">
+          <a href="../en/" hreflang="en" lang="en" dir="ltr">English</a> · <a href="../zh/" hreflang="zh-CN" lang="zh-CN" dir="ltr">简体中文</a> · <a href="../zh-hant/" hreflang="zh-Hant" lang="zh-TW" dir="ltr">繁體中文</a> · <a href="../ja/" hreflang="ja" lang="ja" dir="ltr">日本語</a> · <a href="../ko/" hreflang="ko" lang="ko" dir="ltr">한국어</a> · <a href="../es/" hreflang="es" lang="es" dir="ltr">Español</a> · <a href="../pt/" hreflang="pt-BR" lang="pt-BR" dir="ltr">Português (BR)</a> · <a href="../fr/" hreflang="fr" lang="fr" dir="ltr">Français</a> · <a href="../de/" hreflang="de" lang="de" dir="ltr">Deutsch</a> · <a href="../it/" hreflang="it" lang="it" dir="ltr">Italiano</a> · <a href="../ru/" hreflang="ru" lang="ru" dir="ltr">Русский</a> · <a href="../ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a> · <a href="../hi/" hreflang="hi" lang="hi" dir="ltr">हिन्दी</a> · <a href="../id/" hreflang="id" lang="id" dir="ltr">Bahasa Indonesia</a> · <a href="../th/" hreflang="th" lang="th" dir="ltr">ไทย</a> · <a href="../tr/" hreflang="tr" lang="tr" dir="ltr">Türkçe</a> · <a href="../vi/" hreflang="vi" lang="vi" dir="ltr">Tiếng Việt</a> · <a href="../bn/" hreflang="bn" lang="bn" dir="ltr">বাংলা</a> · <a href="../hu/" hreflang="hu" lang="hu" dir="ltr">Magyar</a>
+        </nav>
+      </main>
+    </div>
+  </body>
+</html>

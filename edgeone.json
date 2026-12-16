@@ -1,0 +1,72 @@
+{
+  "name": "reflowpdf",
+  "redirects": [
+    { "source": "/zh-cn", "destination": "/zh/", "statusCode": 301 },
+    { "source": "/zh-cn/", "destination": "/zh/", "statusCode": 301 },
+    { "source": "/zh-hans", "destination": "/zh/", "statusCode": 301 },
+    { "source": "/zh-hans/", "destination": "/zh/", "statusCode": 301 },
+    { "source": "/zh-tw", "destination": "/zh-hant/", "statusCode": 301 },
+    { "source": "/zh-tw/", "destination": "/zh-hant/", "statusCode": 301 },
+    { "source": "/pt-br", "destination": "/pt/", "statusCode": 301 },
+    { "source": "/pt-br/", "destination": "/pt/", "statusCode": 301 }
+  ],
+  "headers": [
+    {
+      "source": "/assets/**",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/k2pdfopt.wasm",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/k2pdfopt.mjs",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/*.png",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/*.ico",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=604800, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/*.svg",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/sitemap.xml",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, must-revalidate" }
+      ]
+    },
+    {
+      "source": "**/*.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/**",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" },
+        { "key": "Permissions-Policy", "value": "interest-cohort=(), browsing-topics=()" }
+      ]
+    }
+  ]
+}
