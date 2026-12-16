@@ -31,12 +31,14 @@ export function resizeOrder(previous: Layout, next: Layout): Layout {
 }
 
 interface Props {
-  value: Required<SplitLayout>;
+  value: Layout;
+  sharedHintId?: string;
+  groupLabel?: string;
   messages: Messages;
   onChange: (layout: Required<SplitLayout>) => void;
 }
 
-export function ReadingOrder({ value, messages: m, onChange }: Props) {
+export function ReadingOrder({ value, sharedHintId, groupLabel, messages: m, onChange }: Props) {
   const hint = useId();
   const mode = customOrder(value).length ? "custom" : value.rtl && value.columns > 1 ? "rtl" : "ltr";
   const order = buildTileOrder(value.columns, value.rows, value, 1);
@@ -86,7 +88,8 @@ export function ReadingOrder({ value, messages: m, onChange }: Props) {
     <div className="rp-order">
       <span className="rp-split-label">{m.splitOrder}</span>
       <Radio.Group
-        aria-label={m.splitOrder}
+        aria-label={groupLabel ?? m.splitOrder}
+        disabled={value.columns * value.rows === 1}
         value={mode}
         optionType="button"
         options={[
@@ -104,7 +107,7 @@ export function ReadingOrder({ value, messages: m, onChange }: Props) {
                 <button
                   type="button"
                   style={motion?.id === id ? { transform: `translate(${motion.dx}px, ${motion.dy}px)` } : undefined}
-                  aria-describedby={hint}
+                  aria-describedby={sharedHintId ?? hint}
                   aria-pressed={selected === i}
                   onKeyDown={e => {
                     if (e.key === "Escape") setSelected(null);
@@ -137,7 +140,9 @@ export function ReadingOrder({ value, messages: m, onChange }: Props) {
               </span>
             ))}
           </div>
-          <span id={hint} className="rp-order-hint">{value.rows > 1 ? m.splitTileHint : m.splitMoveHint}</span>
+          {!sharedHintId && (
+            <span id={hint} className="rp-order-hint">{value.rows > 1 ? m.splitTileHint : m.splitMoveHint}</span>
+          )}
         </>
       )}
     </div>

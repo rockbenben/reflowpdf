@@ -135,7 +135,7 @@ export function parsePageRanges(spec: string, pageCount?: number): Set<number> {
   return out;
 }
 
-function validOrder(order: number[] | undefined, count: number): order is number[] {
+export function validOrder(order: number[] | undefined, count: number): order is number[] {
   return Array.isArray(order) && order.length === count && new Set(order).size === count &&
     Array.from(order).every(c => Number.isInteger(c) && c >= 0 && c < count);
 }

@@ -18,6 +18,7 @@ import { formatMessage, type Messages } from "./messages.js";
 export interface ColumnSplitConfig extends Required<SplitLayout> {
   skipPages: string;
   rules: LayoutRule[];
+  inactiveParity?: LayoutRule[];
 }
 
 export const DEFAULT_SPLIT_CONFIG: ColumnSplitConfig = {
@@ -109,6 +110,90 @@ function SplitDiagram({ layout, page }: { layout: Required<SplitLayout>; page: n
   );
 }
 
+function OrderSummary({ layout }: { layout: Required<SplitLayout> }) {
+  const order = customOrder(layout);
+  if (!order.length || order.length > 16) return null;
+  return <strong className="rp-order-summary" dir="ltr">{order.map(id => tileName(id, layout)).join(" → ")}</strong>;
+}
+
+function GridControls({ value, messages, onChange }: {
+  value: Required<SplitLayout>;
+  messages: Messages;
+  onChange: (layout: Required<SplitLayout>) => void;
+}) {
+  return (
+    <div className="rp-split-bar">
+      <div className="rp-split-presets">
+        <Typography.Text className="rp-split-label">{messages.splitPresets}</Typography.Text>
+        <div className="rp-split-preset-btns">
+          {SPLIT_PRESETS.map((p) => {
+            const active = value.columns === p.columns && value.rows === p.rows;
+            return (
+              <Button
+                key={p.key}
+                size="small"
+                aria-pressed={active}
+                icon={
+                  <span
+                    className="rp-grid-icon"
+                    aria-hidden="true"
+                    style={{ gridTemplateColumns: "repeat(" + p.columns + ", 1fr)" }}
+                  >
+                    {Array.from({ length: p.columns * p.rows }, (_, i) => (
+                      <i key={i} />
+                    ))}
+                  </span>
+                }
+                type={active ? "primary" : "default"}
+                onClick={() =>
+                  onChange({
+                    ...value,
+                    columns: p.columns,
+                    rows: p.rows,
+                    colCuts: evenCuts(p.columns),
+                    rowCuts: evenCuts(p.rows),
+                  })
+                }
+              >
+                {messages[p.key]}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="rp-split-controls">
+        <label className="rp-split-field">
+          <Typography.Text>{messages.splitColumns}</Typography.Text>
+          <InputNumber
+            aria-label={messages.splitColumns}
+            min={1}
+            max={12}
+            value={value.columns}
+            onChange={(v) => {
+              const n = Math.min(12, Math.max(1, Math.round(Number(v) || 1)));
+              onChange({ ...value, columns: n, colCuts: evenCuts(n) });
+            }}
+          />
+        </label>
+        <label className="rp-split-field">
+          <Typography.Text>{messages.splitRows}</Typography.Text>
+          <InputNumber
+            aria-label={messages.splitRows}
+            min={1}
+            max={12}
+            value={value.rows}
+            onChange={(v) => {
+              const n = Math.min(12, Math.max(1, Math.round(Number(v) || 1)));
+              onChange({ ...value, rows: n, rowCuts: evenCuts(n) });
+            }}
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
 interface PdfViewportLike {
   width: number;
   height: number;
@@ -144,9 +229,11 @@ export function ColumnSplitEditor({
   const [pageNo, setPageNo] = useState(1);
   const [tile, setTile] = useState<number | null>(null);
   const preview = tile !== null;
-  const { rules, skipPages, ...base } = config;
+  const { rules, inactiveParity, skipPages, ...base } = config;
   const resolve = useMemo(() => splitResolver(rules), [rules]);
   const active = resolve(pageNo);
+  const sides = rules.filter(rule => rule.scope !== "range");
+  const showParityEditors = active?.scope !== "range" && sides.length === 2;
   const value = active?.layout ?? config;
   const onChange = useCallback(
     (next: Required<SplitLayout>) => {
@@ -380,6 +467,19 @@ export function ColumnSplitEditor({
     }
   }, [pageNo, onChange, messages.splitAutoDetectNone]);
 
+  function updateSide(rule: LayoutRule, next: Required<SplitLayout>) {
+    const layout = resizeOrder(rule.layout, next);
+    commit({ ...config, rules: rules.map(r => r === rule ? { ...r, layout } : r) });
+    // Follow the edited side without jumping back to its first page on every change.
+    if (!previewReady || active === rule) return;
+    for (let n = rule.scope === "odd" ? 1 : 2; n <= numPages; n += 2) {
+      if (resolve(n) === rule && !skippedSet.has(n)) {
+        setPageNo(n);
+        break;
+      }
+    }
+  }
+
   const leftTrim = value.colCuts[0] ?? 0;
   const rightTrim = 1 - (value.colCuts[value.colCuts.length - 1] ?? 1);
   const topTrim = value.rowCuts[0] ?? 0;
@@ -388,8 +488,9 @@ export function ColumnSplitEditor({
   return (
     <div className="rp-split-editor" data-testid="split-editor">
       <div className="rp-split-stack" data-schematic={!previewReady}>
-        {!preview && previewReady && (
+        {!preview && (
           <SplitLayouts
+            key={previewReady ? "document" : "setup"}
             resolve={resolve}
             rules={rules}
             active={active}
@@ -397,80 +498,65 @@ export function ColumnSplitEditor({
             total={numPages}
             messages={messages}
             go={setPageNo}
+            onToggle={(enabled) => {
+              const ranges = rules.filter(rule => rule.scope === "range");
+              const parity = inactiveParity ?? [
+                { scope: "odd" as const, layout: base },
+                { scope: "even" as const, layout: base },
+              ];
+              commit({
+                ...config,
+                rules: enabled ? [...parity, ...ranges] : ranges,
+                inactiveParity: enabled ? undefined : rules.filter(rule => rule.scope !== "range"),
+              });
+              if (!previewReady) setPageNo(1);
+            }}
             onChange={(next) => commit({ ...config, rules: next })}
           />
         )}
-        <div className="rp-split-bar" hidden={preview}>
-          <div className="rp-split-presets">
-            <Typography.Text className="rp-split-label">{messages.splitPresets}</Typography.Text>
-            <div className="rp-split-preset-btns">
-              {SPLIT_PRESETS.map((p) => {
-                const active = value.columns === p.columns && value.rows === p.rows;
-                return (
-                  <Button
-                    key={p.key}
-                    size="small"
-                    aria-pressed={active}
-                    icon={
-                      <span
-                        className="rp-grid-icon"
-                        aria-hidden="true"
-                        style={{ gridTemplateColumns: "repeat(" + p.columns + ", 1fr)" }}
-                      >
-                        {Array.from({ length: p.columns * p.rows }, (_, i) => (
-                          <i key={i} />
-                        ))}
-                      </span>
-                    }
-                    type={active ? "primary" : "default"}
-                    onClick={() =>
-                      onChange({
-                        ...value,
-                        columns: p.columns,
-                        rows: p.rows,
-                        colCuts: evenCuts(p.columns),
-                        rowCuts: evenCuts(p.rows),
-                      })
-                    }
-                  >
-                    {messages[p.key]}
-                  </Button>
-                );
-              })}
-            </div>
+        {!preview && (showParityEditors ? (
+          <div className="rp-parity-grid">
+            {sides.map(rule => {
+              const odd = rule.scope === "odd";
+              const name = odd ? messages.splitOdd : messages.splitEven;
+              const side = rule.layout;
+              const update = (next: Required<SplitLayout>) => updateSide(rule, next);
+              return (
+                <section key={rule.scope} aria-label={name} className="rp-parity-side">
+                  <div className="rp-side-heading">
+                    <h4>{name}</h4>
+                    <span dir="ltr">{odd ? "1, 3, 5…" : "2, 4, 6…"}</span>
+                  </div>
+                  <GridControls value={side} messages={messages} onChange={update} />
+                  <ReadingOrder
+                    key={side.columns + "-" + side.rows}
+                    value={side}
+                    groupLabel={name}
+                    sharedHintId={hintId}
+                    messages={messages}
+                    onChange={update}
+                  />
+                  {!previewReady && (
+                    <div className="rp-split-schematic-wrap">
+                      <SplitDiagram layout={side} page={odd ? 1 : 2} />
+                      <OrderSummary layout={side} />
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+            {sides.some(rule => customOrder(rule.layout).length) && (
+              <span className="rp-order-hint" id={hintId}>
+                {sides.some(rule => rule.layout.rows > 1 && customOrder(rule.layout).length)
+                  ? messages.splitTileHint : messages.splitMoveHint}
+              </span>
+            )}
           </div>
+        ) : (
+          <GridControls value={value} messages={messages} onChange={onChange} />
+        ))}
 
-          <div className="rp-split-controls">
-            <label className="rp-split-field">
-              <Typography.Text>{messages.splitColumns}</Typography.Text>
-              <InputNumber
-                aria-label={messages.splitColumns}
-                min={1}
-                max={12}
-                value={value.columns}
-                onChange={(v) => {
-                  const n = Math.min(12, Math.max(1, Math.round(Number(v) || 1)));
-                  onChange({ ...value, columns: n, colCuts: evenCuts(n) });
-                }}
-              />
-            </label>
-            <label className="rp-split-field">
-              <Typography.Text>{messages.splitRows}</Typography.Text>
-              <InputNumber
-                aria-label={messages.splitRows}
-                min={1}
-                max={12}
-                value={value.rows}
-                onChange={(v) => {
-                  const n = Math.min(12, Math.max(1, Math.round(Number(v) || 1)));
-                  onChange({ ...value, rows: n, rowCuts: evenCuts(n) });
-                }}
-              />
-            </label>
-          </div>
-        </div>
-
-        {!preview && value.columns * value.rows > 1 && (
+        {!preview && !showParityEditors && value.columns * value.rows > 1 && (
           <ReadingOrder
             key={pageNo + "-" + value.columns + "-" + value.rows}
             value={value}
@@ -697,18 +783,18 @@ export function ColumnSplitEditor({
               </div>
             </div>
           </div>
-        ) : (
+        ) : !showParityEditors ? (
           <div className="rp-split-schematic-wrap">
-            <SplitDiagram layout={value} page={1} />
-            {customOrder(value).length > 0 && customOrder(value).length <= 16 && (
-              <strong className="rp-order-summary" dir="ltr">{customOrder(value).map(id => tileName(id, value)).join(" → ")}</strong>
-            )}
+            <SplitDiagram layout={value} page={pageNo} />
+            <OrderSummary layout={value} />
             <Typography.Text type="secondary" className="rp-split-empty-hint">
               {file ? messages.splitPreviewUnavailable : !customOrder(value).length ? messages.splitEmptyHint
                 : value.rows > 1 ? messages.splitTileLegend : messages.splitOrderHint}
             </Typography.Text>
           </div>
-        )}
+        ) : file ? (
+          <Typography.Text type="secondary">{messages.splitPreviewUnavailable}</Typography.Text>
+        ) : null}
 
         {!preview && (
           <Collapse
@@ -721,23 +807,35 @@ export function ColumnSplitEditor({
                 children: (
                   <div className="rp-split-adv-body">
                     <div className="rp-split-adv-fields">
-                      <label className="rp-split-field">
+                      <div className="rp-split-field">
                         <Typography.Text>{messages.splitOverlap}</Typography.Text>
-                        <InputNumber
-                          aria-label={messages.splitOverlap}
-                          aria-describedby={hintId + "-Overlap"}
-                          min={0}
-                          max={72}
-                          value={value.overlapPt}
-                          onChange={(v) => {
-                            const ov = Math.min(72, Math.max(0, Number(v) || 0));
-                            onChange({ ...value, overlapPt: ov });
-                          }}
-                        />
+                        <div className="rp-overlap-inputs">
+                          {(showParityEditors ? sides : [undefined]).map(rule => {
+                            const side = rule?.layout ?? value;
+                            const label = rule?.scope === "odd" ? messages.splitOdd : messages.splitEven;
+                            return (
+                              <label key={rule?.scope ?? "all"}>
+                                {rule && <span>{label}</span>}
+                                <InputNumber
+                                  aria-label={rule ? label + " " + messages.splitOverlap : messages.splitOverlap}
+                                  aria-describedby={hintId + "-Overlap"}
+                                  min={0}
+                                  max={72}
+                                  value={side.overlapPt}
+                                  onChange={v => {
+                                    const next = { ...side, overlapPt: Math.min(72, Math.max(0, Number(v) || 0)) };
+                                    if (rule) updateSide(rule, next);
+                                    else onChange(next);
+                                  }}
+                                />
+                              </label>
+                            );
+                          })}
+                        </div>
                         <Typography.Text type="secondary" id={hintId + "-Overlap"}>
                           {messages.splitOverlapHint}
                         </Typography.Text>
-                      </label>
+                      </div>
                       <label className="rp-split-field">
                         <Typography.Text>{messages.splitSkipPages}</Typography.Text>
                         <Input

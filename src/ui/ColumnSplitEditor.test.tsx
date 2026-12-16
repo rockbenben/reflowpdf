@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ColumnSplitEditor, DEFAULT_SPLIT_CONFIG } from "./ColumnSplitEditor.js";
 import { PdfToMobile } from "./PdfToMobile.js";
 import { en } from "./messages.js";
@@ -32,6 +32,7 @@ const twoColumns = {
 };
 
 beforeEach(() => {
+  vi.stubGlobal("localStorage", undefined);
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as CanvasRenderingContext2D);
 });
@@ -71,10 +72,16 @@ it("keeps a custom reading order local to the odd-page layout", async () => {
   const props = { file, messages: en, onChange: vi.fn() };
   const { rerender } = render(<ColumnSplitEditor {...props} value={DEFAULT_SPLIT_CONFIG} />);
   const update = () => rerender(<ColumnSplitEditor {...props} value={props.onChange.mock.lastCall![0]} />);
-  expect(await screen.findByText(en.splitAll)).toBeTruthy();
-  fireEvent.click(screen.getByText(en.splitOdd));
+  await screen.findByText(en.splitAutoDetect);
+  fireEvent.click(screen.getByRole("switch", { name: en.splitParity }));
   update();
-  fireEvent.click(screen.getByText(en.splitCustom));
+  for (const name of [en.splitOdd, en.splitEven]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByRole("heading", { name })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name })).getByText(en.splitPreset3)).toBeTruthy();
+  }
+  expect(screen.getAllByText(en.splitCustom)).toHaveLength(2);
+  fireEvent.click(screen.getAllByText(en.splitCustom)[0]);
   update();
   for (let i = 0; i < 2; i++) {
     fireEvent.keyDown(screen.getByText("C"), { key: "ArrowLeft" });
@@ -82,15 +89,39 @@ it("keeps a custom reading order local to the odd-page layout", async () => {
   }
   const next = props.onChange.mock.lastCall![0];
   expect(next.columnOrder).toEqual([]);
+  expect(next.rules.map((r: { scope: string }) => r.scope)).toEqual(["odd", "even"]);
   expect(next.rules[0].layout.columnOrder).toEqual([2, 0, 1]);
   expect(document.querySelector(".rp-tile-badge")?.textContent).toContain("C");
-  fireEvent.click(screen.getByText(en.splitEven));
+  fireEvent.click(screen.getByText(en.splitNext));
   update();
   expect(props.onChange.mock.lastCall![0].rules[1].layout.columnOrder).toEqual([]);
-  expect(screen.queryByText("C")).toBeNull();
-  fireEvent.click(screen.getByText(en.splitPrev));
-  fireEvent.click(screen.getByText(en.splitPreset4));
+  expect(screen.getByText("C")).toBeTruthy();
+  expect(document.querySelector(".rp-tile-badge")?.textContent).toBe("1");
+  fireEvent.click(within(screen.getByRole("region", { name: en.splitOdd })).getByText(en.splitPreset4));
   expect(props.onChange.mock.lastCall![0].rules[0].layout.columnOrder).toEqual([2, 0, 1, 3]);
+});
+
+it("shares one accessible sorting hint and keeps both grids independent", () => {
+  const value = {
+    ...DEFAULT_SPLIT_CONFIG,
+    rules: (["odd", "even"] as const).map(scope => ({
+      scope, layout: { ...DEFAULT_SPLIT_CONFIG, columnOrder: [2, 0, 1] },
+    })),
+  };
+  const onChange = vi.fn();
+  render(<ColumnSplitEditor value={value} file={null} messages={en} onChange={onChange} />);
+  const hint = screen.getByText(en.splitMoveHint);
+  for (const name of [en.splitOdd, en.splitEven]) {
+    const panel = within(screen.getByRole("region", { name }));
+    expect(panel.getByRole("button", { name: "C" }).getAttribute("aria-describedby")).toBe(hint.id);
+  }
+  fireEvent.click(within(screen.getByRole("region", { name: en.splitEven })).getByText(en.splitPreset2));
+  expect(onChange.mock.lastCall![0].rules.map((r: typeof value.rules[number]) => r.layout.columnOrder))
+    .toEqual([[2, 0, 1], [0, 1]]);
+  fireEvent.click(screen.getByText(en.splitAdvanced));
+  fireEvent.change(screen.getByLabelText(en.splitEven + " " + en.splitOverlap), { target: { value: "12" } });
+  expect(onChange.mock.lastCall![0].rules.map((r: typeof value.rules[number]) => r.layout.overlapPt))
+    .toEqual([0, 12]);
 });
 
 it.each(["page", "file", "cuts", "unchanged"])("checks detection freshness after %s", async (change) => {

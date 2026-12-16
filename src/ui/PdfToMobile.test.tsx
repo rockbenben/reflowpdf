@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PdfToMobile from "./PdfToMobile.js";
 import type { ConvertOptions } from "../engine/flags.js";
@@ -15,6 +15,13 @@ vi.mock("file-saver", () => ({ saveAs }));
 const { exportHtml } = vi.hoisted(() => ({ exportHtml: vi.fn() }));
 vi.mock("../engine/pdfToHtml.js", () => ({ pdfToHtml: exportHtml }));
 
+beforeEach(() => {
+  const store = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+  });
+});
 afterEach(cleanup);
 
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]); // "%PDF-1"
@@ -44,9 +51,10 @@ beforeAll(() => {
   }
 });
 
-function pickFile() {
+function pickFile(size = PDF.byteLength) {
   const input = document.querySelector('input[type="file"]') as HTMLInputElement;
   const file = new File([PDF], "doc.pdf", { type: "application/pdf" });
+  Object.defineProperty(file, "size", { value: size });
   Object.defineProperty(file, "arrayBuffer", {
     // fresh copy per call so a transfer in one conversion can't detach the next
     value: () => Promise.resolve(PDF.slice().buffer),
@@ -158,6 +166,87 @@ describe("PdfToMobile", () => {
     expect(exportHtml.mock.calls[0][1].quality).toBe(40);
     fireEvent.click(screen.getByText(zh.htmlSmall));
     expect(screen.getByText(zh.htmlPages + " 2", { exact: false }).textContent).toContain(delta);
+  });
+
+  it("shows a single switch and restores the former cover setting as an odd-page order", async () => {
+    const convert = vi.fn().mockResolvedValue(PDF);
+    render(<PdfToMobile convert={convert} />);
+    fireEvent.click(screen.getByText(zh.layoutSplit));
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    cleanup();
+    const key = "reflowpdf.settings.v1";
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    saved.splitConfig.oddLastColFirst = true;
+    localStorage.setItem(key, JSON.stringify(saved));
+    render(<PdfToMobile convert={convert} />);
+    expect(screen.getByRole("switch", { name: zh.splitParity }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("C → A → B")).toBeTruthy();
+    pickFile();
+    fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
+    await screen.findByTestId("download-btn");
+    expect(convert.mock.calls[0][1].split).toMatchObject({
+      oddLastColFirst: false,
+      rules: [
+        { scope: "odd", layout: { columnOrder: [2, 0, 1] } },
+        { scope: "even", layout: { columnOrder: [] } },
+      ],
+    });
+    fireEvent.click(screen.getByRole("switch", { name: zh.splitParity }));
+    expect(screen.queryByTestId("download-btn")).toBeNull();
+  });
+
+  it("remembers independent page orders before upload and after turning them off and back on", async () => {
+    const convert = vi.fn().mockResolvedValue(PDF);
+    const show = () => render(<PdfToMobile convert={convert} />);
+    const toggle = () => screen.getByRole("switch", { name: zh.splitParity });
+    show();
+    fireEvent.click(screen.getByText(zh.layoutSplit));
+    fireEvent.click(toggle());
+    expect(screen.getAllByText(zh.splitCustom)).toHaveLength(2);
+    fireEvent.click(screen.getAllByText(zh.splitCustom)[0]);
+    for (let i = 0; i < 2; i++) fireEvent.keyDown(screen.getByRole("button", { name: "C" }), { key: "ArrowLeft" });
+    const even = within(screen.getByRole("region", { name: zh.splitEven }));
+    fireEvent.click(even.getByText(zh.splitRtl));
+    fireEvent.click(even.getByText(zh.splitPreset2));
+    fireEvent.click(toggle());
+    expect(screen.queryByText(zh.splitEven)).toBeNull();
+    cleanup();
+    show();
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(toggle());
+    expect(screen.getByText("C → A → B")).toBeTruthy();
+    cleanup();
+    show();
+    expect(toggle().getAttribute("aria-checked")).toBe("true");
+    pickFile();
+    fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
+    await screen.findByTestId("download-btn");
+    expect(convert.mock.calls[0][1].split.rules).toMatchObject([
+      { scope: "odd", layout: { columnOrder: [2, 0, 1] } },
+      { scope: "even", layout: { columns: 2, columnOrder: [], rtl: true } },
+    ]);
+  });
+
+  it("remembers HTML options and automatic layout preferences without saving file details", async () => {
+    const show = () => render(<PdfToMobile convert={vi.fn()} />);
+    show();
+    pickFile();
+    fireEvent.click(screen.getByText(zh.deviceTablet));
+    fireEvent.click(screen.getByText(zh.layoutReflow));
+    fireEvent.click(screen.getByText(zh.tabHtml));
+    fireEvent.click(screen.getByText("WebP"));
+    fireEvent.click(screen.getByText(zh.htmlSharp));
+    fireEvent.click(screen.getByText("ZIP"));
+    cleanup();
+    show();
+    expect(screen.queryByTestId("active-file-bar")).toBeNull();
+    expect(screen.getByText(zh.htmlSharp).getAttribute("aria-pressed")).toBe("true");
+    for (const label of ["ZIP", "WebP"]) {
+      expect(screen.getByText(label).closest("label")?.querySelector("input")?.checked).toBe(true);
+    }
+    fireEvent.click(screen.getByText(zh.tabAuto));
+    expect(screen.getByRole("switch", { name: zh.trimMargins })).toBeTruthy();
+    expect(screen.getByText(zh.deviceTablet).closest("label")?.querySelector("input")?.checked).toBe(true);
   });
 
   it("renders the title, dragger and a disabled convert button initially", () => {
@@ -285,6 +374,17 @@ describe("PdfToMobile", () => {
     return { convert, release: () => release() };
   }
 
+  it("displays decimal KB and MB for the PDF, exported HTML and download", async () => {
+    exportHtml.mockReset().mockResolvedValue(new Blob([new Uint8Array(512_000)]));
+    render(<PdfToMobile convert={vi.fn()} />);
+    pickFile(1_000_000);
+    expect(screen.getByTestId("active-file-bar").textContent).toContain("1.0 MB");
+    fireEvent.click(screen.getByText(zh.tabHtml));
+    fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
+    expect((await screen.findByTestId("download-btn")).textContent).toContain("512 KB");
+    expect(screen.getByText(/PDF 1.0 MB → HTML 512 KB/).textContent).toContain("-48.8%");
+  });
+
   it("counts engine bytes while they arrive, before any page progress", async () => {
     const MiB = 1024 * 1024;
     const { convert, release } = gatedConvert(
@@ -300,11 +400,11 @@ describe("PdfToMobile", () => {
     fireEvent.click(btn);
 
     const status = () => screen.getByTestId("status-line").textContent ?? "";
-    await waitFor(() => expect(status()).toBe(`${zh.loadingEngine} 5.0 MiB / 26.0 MiB`));
+    await waitFor(() => expect(status()).toBe(`${zh.loadingEngine} 5.2 MB / 27.3 MB`));
     // No page bar yet — a 0% bar next to a byte counter reads as stuck.
     expect(document.querySelector(".ant-progress")).toBeNull();
     release();
-    await waitFor(() => expect(status()).toBe(`${zh.loadingEngine} 27.0 MiB`));
+    await waitFor(() => expect(status()).toBe(`${zh.loadingEngine} 28.3 MB`));
     release();
     await waitFor(() => expect(status()).toBe(`${zh.converting} 25%`));
     expect(document.querySelector(".ant-progress")).toBeTruthy();
@@ -324,7 +424,7 @@ describe("PdfToMobile", () => {
     fireEvent.click(btn);
 
     await screen.findByText(zh.engineReadyFromCache);
-    expect(screen.queryByText(/MiB/)).toBeNull();
+    expect(screen.queryByText(/MB/)).toBeNull();
   });
 
   it("cancels a running conversion and returns to idle", async () => {

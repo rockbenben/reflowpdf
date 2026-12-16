@@ -38,6 +38,7 @@ import {
 } from "./ColumnSplitEditor.js";
 import { ModeDiagram, type ModeDiagramKind } from "./ModeDiagram.js";
 import { formatMessage, zh, type Messages } from "./messages.js";
+import { loadPreferences, reusableSplit, savePreferences, type Preferences } from "./preferences.js";
 import { defaultHtml, HtmlSettings } from "./HtmlSettings.js";
 
 type ConvertFn = (input: Uint8Array, opts: ConvertOptions) => Promise<Uint8Array>;
@@ -54,7 +55,7 @@ export interface PdfToMobileProps {
 }
 
 type Phase = "idle" | "busy" | "done" | "error";
-type AutoLayout = "magnify" | "hybrid" | "preserve" | "reflow";
+type AutoLayout = Preferences["layout"];
 
 /** Which description line to show for the currently-selected auto layout mode. */
 const LAYOUT_DESC: Record<AutoLayout, keyof Messages> = {
@@ -77,19 +78,19 @@ const LAYOUT_OPTIONS: Array<{
   { value: "reflow", titleKey: "layoutReflow", tagKey: "modeTagReflow", diagram: "reflow" },
 ];
 
-/** Bytes → "12.3 MiB", for the engine download counter. */
-const fmtMiB = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MiB`;
+/** Bytes → "12.3 MB", for the engine download counter. */
+const fmtMB = (n: number) => `${(n / 1_000_000).toFixed(1)} MB`;
 
 function formatDelta(input: number, output: number) {
   const change = Math.round(((output - input) / input) * 1000) / 10;
   return (change > 0 ? "+" : "") + change.toFixed(1) + "%";
 }
 
-/** Bytes → "273 KiB" or "2.4 MiB", for file & output size badges. */
+/** Bytes → "273 KB" or "2.4 MB", for file & output size badges. */
 const fmtFileSize = (n: number) =>
-  n >= 1024 * 1024
-    ? fmtMiB(n)
-    : `${Math.max(1, Math.round(n / 1024))} KiB`;
+  n >= 1_000_000
+    ? fmtMB(n)
+    : `${Math.max(1, Math.round(n / 1_000))} KB`;
 
 /**
  * Does the file carry a PDF header? The spec allows "%PDF-" anywhere in the
@@ -120,16 +121,21 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const [result, setResult] = useState<{ url: string; blob: Blob; name: string; pages?: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [toolTab, setToolTab] = useState<"auto" | "split" | "html">("auto");
-  const [html, setHtml] = useState(defaultHtml);
+  const [saved] = useState(loadPreferences);
+  const [toolTab, setToolTab] = useState<Preferences["toolTab"]>(saved?.toolTab ?? "auto");
+  const [html, setHtml] = useState(saved?.html ?? defaultHtml);
   const htmlFormat = html.zip ? "ZIP" : "HTML";
   const isZip = toolTab === "html" && html.zip;
-  const [layout, setLayout] = useState<AutoLayout>("magnify");
-  const [device, setDevice] = useState<"phone" | "tablet">("phone");
-  const [columns, setColumns] = useState<1 | 2 | 4 | "auto">("auto");
-  const [fontScale, setFontScale] = useState(1);
-  const [trimMargins, setTrimMargins] = useState(true);
-  const [splitConfig, setSplitConfig] = useState<ColumnSplitConfig>(DEFAULT_SPLIT_CONFIG);
+  const [layout, setLayout] = useState<AutoLayout>(saved?.layout ?? "magnify");
+  const [device, setDevice] = useState<Preferences["device"]>(saved?.device ?? "phone");
+  const [columns, setColumns] = useState<Preferences["columns"]>(saved?.columns ?? "auto");
+  const [fontScale, setFontScale] = useState(saved?.fontScale ?? 1);
+  const [trimMargins, setTrimMargins] = useState(saved?.trimMargins ?? true);
+  const [splitConfig, setSplitConfig] = useState<ColumnSplitConfig>(saved?.splitConfig ?? DEFAULT_SPLIT_CONFIG);
+
+  useEffect(() => {
+    savePreferences({ toolTab, html, layout, device, columns, fontScale, trimMargins, splitConfig });
+  }, [toolTab, html, layout, device, columns, fontScale, trimMargins, splitConfig]);
 
   const effectiveLayout: ConvertOptions["layout"] = toolTab === "split" ? "split" : layout;
 
@@ -179,17 +185,18 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const handlePickFile = useCallback(
     (picked: File) => {
       setOriginal(picked);
-      setSplitConfig(prev => prev.rules.length ? { ...prev, rules: [] } : prev);
+      if (original) setSplitConfig(reusableSplit);
       setHtmlSource(null);
       setDragOverBar(false);
       reset();
       return false; // prevent auto-upload; we process locally
     },
-    [reset],
+    [original, reset],
   );
 
   const handleRemoveFile = useCallback(() => {
     setOriginal(null);
+    setSplitConfig(reusableSplit);
     setHtmlSource(null);
     setDragOverBar(false);
     reset();
@@ -274,13 +281,14 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       }
       const input = new Uint8Array(await source.arrayBuffer());
       ac.signal.throwIfAborted();
+      const { inactiveParity, ...split } = splitConfig;
       const opts: ConvertOptions = {
         layout: effectiveLayout,
         device,
         columns,
         fontScale,
         trimMargins,
-        ...(toolTab === "split" ? { split: splitConfig } : {}),
+        ...(toolTab === "split" ? { split } : {}),
         signal: ac.signal,
         onEngineProgress: ({ loaded, total, source }) => setEngine({ loaded, total, source }),
         onProgress: ({ page, total }) =>
@@ -347,10 +355,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           ? t("engineReadyFromCache")
           : engine.total > engine.loaded
             ? formatMessage(t("loadingEngineProgress"), {
-                loaded: fmtMiB(engine.loaded),
-                total: fmtMiB(engine.total),
+                loaded: fmtMB(engine.loaded),
+                total: fmtMB(engine.total),
               })
-            : formatMessage(t("loadingEngineLoaded"), { loaded: fmtMiB(engine.loaded) });
+            : formatMessage(t("loadingEngineLoaded"), { loaded: fmtMB(engine.loaded) });
 
   return (
     <Card variant="borderless" className="rp-converter">

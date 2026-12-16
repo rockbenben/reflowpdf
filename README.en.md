@@ -45,7 +45,9 @@ ReflowPDF fixes "the PDF text is too small on my phone, I keep pinch-zooming" �
 
 > 🔒 Privacy: conversion runs in the browser via WebAssembly; your PDF is **never uploaded**.
 
-For tri-fold brochures, choose **3 cols** and keep **All pages** set to left to right. Select **+ Odd pages → Custom** and move C before A. Odd pages now read C → A → B, while even pages retain A → B → C. You can also add a separate even-page layout or a page range.
+For a tri-fold brochure with the cover on the right, choose **3 cols** and turn on **Separate odd and even pages**. Under **Odd pages**, choose **Custom** and move C before A. Leave **Even pages** set to left to right. Each side has its own grid and reading order. After choosing a PDF, navigate to the corresponding page to drag its cut lines. Turning the switch off restores the shared layout. Turning it back on restores both orders.
+
+Your browser remembers the last tool, layout and export options locally. Changing PDFs resets cut positions, page ranges and pages to keep whole. The saved preferences exclude PDF content and filenames.
 
 ## PDF to HTML
 
