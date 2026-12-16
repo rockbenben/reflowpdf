@@ -96,7 +96,7 @@ const out = await convertPdf(
   {
     layout: "magnify", // "magnify" (default) | "hybrid" | "split" | "preserve" | "reflow"
     device: "phone", // "phone" | "tablet" | { width, height, dpi }
-    columns: "auto", // 1 | 2 | 3 | 4 | "auto" (reflow-only)
+    columns: "auto", // 1 | 2 | 4 | "auto" (reflow-only)
     fontScale: 1.0,
     trimMargins: true, // reflow-only
     split: { columns: 3, rows: 1, oddLastColFirst: false }, // split-only

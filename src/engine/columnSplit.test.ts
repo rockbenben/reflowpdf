@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { PDFDocument, PDFName, degrees } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, degrees } from "pdf-lib";
 import {
   evenCuts,
   parsePageRanges,
@@ -155,6 +155,36 @@ describe("splitPdfColumns", () => {
     expect(p270.y).toBeCloseTo(600, 3);
     expect(p270.width).toBeCloseTo(600, 3);
     expect(p270.height).toBeCloseTo(300, 3);
+  });
+
+  it("reparents overlapping links and redirects links and bookmarks by destination coordinates", async () => {
+    const doc = await PDFDocument.create();
+    const source = doc.addPage([600, 800]);
+    const target = doc.addPage([600, 800]);
+    const ctx = doc.context;
+    const name = PDFName.of;
+    const link = ctx.register(ctx.obj({
+      Type: "Annot", Subtype: "Link", Rect: [290, 40, 310, 60], P: source.ref,
+      Dest: [target.ref, "XYZ", 420, 120, null],
+    }));
+    source.node.set(name("Annots"), ctx.obj([link]));
+    const bookmark = ctx.register(ctx.obj({
+      A: { S: "GoTo", D: [target.ref, "FitR", 400, 600, 480, 700] },
+    }));
+    doc.catalog.set(name("Outlines"), ctx.obj({ First: bookmark, Last: bookmark, Count: 1 }));
+
+    const out = await PDFDocument.load(await splitPdfColumns(await doc.save(), {
+      columns: 2, rows: 2, overlapPt: 12,
+    }));
+    for (const i of [1, 3]) {
+      const page = out.getPage(i);
+      const annotation = page.node.Annots()!.lookup(0, PDFDict);
+      expect(annotation.lookup(name("Dest"), PDFArray).get(0)).toEqual(out.getPage(7).ref);
+      expect(annotation.get(name("P"))).toEqual(page.ref);
+    }
+    const action = out.catalog.lookup(name("Outlines"), PDFDict)
+      .lookup(name("First"), PDFDict).lookup(name("A"), PDFDict);
+    expect(action.lookup(name("D"), PDFArray).get(0)).toEqual(out.getPage(6).ref);
   });
 
   it("filters link annotations (Annots) to the tile containing each annotation's center", async () => {

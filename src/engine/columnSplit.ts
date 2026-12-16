@@ -3,11 +3,11 @@
  *
  * Clones each source page node and rewrites MediaBox/CropBox per tile so
  * vector text, graphics, colors, hyperlinks (Annots), and outline bookmarks
- * (via reusing page.ref on the first tile) are preserved without rasterization.
+ * (via coordinate-aware destination mapping) are preserved without rasterization.
  *
  * Pure module (no DOM/browser APIs) — shared by the browser worker and tests.
  */
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRef, type PDFObject } from "pdf-lib";
 import type { TextItem } from "./segment.js";
 
 export interface ColumnSplitOptions {
@@ -241,6 +241,73 @@ export function detectColumnCuts(
   return { colCuts, rowCuts, detectedCols: picked.length + 1 };
 }
 
+interface Tile {
+  ref: PDFRef;
+  box: [number, number, number, number];
+}
+
+// Links, outlines and named destinations all use the same explicit destination
+// arrays. Visit direct children only: indirect objects are enumerated separately,
+// so cyclic page/outline references never cause a recursive walk.
+function remapDestinations(doc: PDFDocument, byPage: Map<PDFRef, Tile[]>) {
+  function visit(obj: PDFObject) {
+    if (obj instanceof PDFDict) {
+      for (const child of obj.values()) visit(child);
+      return;
+    }
+    if (!(obj instanceof PDFArray)) return;
+    const page = obj.get(0);
+    const tiles = page instanceof PDFRef ? byPage.get(page) : undefined;
+    if (!tiles || !(obj.get(1) instanceof PDFName)) {
+      for (let i = 0; i < obj.size(); i++) visit(obj.get(i));
+      return;
+    }
+
+    const coord = (i: number) => {
+      const n = obj.lookup(i);
+      return n instanceof PDFNumber ? n.asNumber() : undefined;
+    };
+    let x: number | undefined;
+    let y: number | undefined;
+    switch (obj.get(1).toString()) {
+      case "/XYZ":
+        x = coord(2);
+        y = coord(3);
+        break;
+      case "/FitH":
+      case "/FitBH":
+        y = coord(2);
+        break;
+      case "/FitV":
+      case "/FitBV":
+        x = coord(2);
+        break;
+      case "/FitR": {
+        const [left, bottom, right, top] = [2, 3, 4, 5].map(coord);
+        if (left !== undefined && right !== undefined) x = (left + right) / 2;
+        if (bottom !== undefined && top !== undefined) y = (bottom + top) / 2;
+        break;
+      }
+      default:
+        return; // Whole-page destinations keep the first tile in reading order.
+    }
+    // A null coordinate leaves that axis unconstrained. For trimmed margins
+    // choose the nearest tile, breaking ties in output reading order.
+    let best = Infinity;
+    for (const { ref, box: [left, bottom, right, top] } of tiles) {
+      const dx = x === undefined ? 0 : Math.max(left - x, 0, x - right);
+      const dy = y === undefined ? 0 : Math.max(bottom - y, 0, y - top);
+      const distance = dx * dx + dy * dy;
+      if (distance < best) {
+        obj.set(0, ref);
+        best = distance;
+        if (best === 0) break;
+      }
+    }
+  }
+  for (const [, object] of doc.context.enumerateIndirectObjects()) visit(object);
+}
+
 /**
  * Losslessly split each non-skipped page of `input` into grid tiles using MediaBox/CropBox.
  */
@@ -264,6 +331,8 @@ export async function splitPdfColumns(
   const tree = doc.catalog.Pages();
   const rootRef = doc.catalog.get(PDFName.of("Pages"));
   const kids = ctx.obj([]);
+  const byPage = new Map<PDFRef, Tile[]>();
+  const assigned = new Set<PDFDict>();
 
   for (let n = 0; n < pages.length; n++) {
     const page = pages[n];
@@ -307,10 +376,14 @@ export async function splitPdfColumns(
     }
 
     const annots = node.Annots();
-    const leaves = tiles.map(() => node.clone(ctx));
+    const output: Tile[] = [];
+    byPage.set(page.ref, output);
     for (let k = 0; k < tiles.length; k++) {
       const t = tiles[k];
-      const leaf = leaves[k];
+      const leaf = node.clone(ctx);
+      const ref = k === 0 ? page.ref : ctx.register(leaf);
+      if (k === 0) ctx.assign(ref, leaf);
+      output.push({ ref, box: t });
       leaf.set(PDFName.of("MediaBox"), ctx.obj(t));
       leaf.set(PDFName.of("CropBox"), ctx.obj(t));
       for (const b of ["TrimBox", "BleedBox", "ArtBox"]) leaf.delete(PDFName.of(b));
@@ -337,16 +410,17 @@ export async function splitPdfColumns(
           const mx = (n0.asNumber() + n2.asNumber()) / 2;
           const my = (n1.asNumber() + n3.asNumber()) / 2;
           if (mx >= t[0] && mx <= t[2] && my >= t[1] && my <= t[3]) {
-            keep.push(annots.get(a));
+            // An annotation can appear on both sides of an overlapping cut.
+            // Keep its original identity once and give each copy its own /P.
+            const copy = assigned.has(annot) ? annot.clone(ctx) : annot;
+            assigned.add(annot);
+            copy.set(PDFName.of("P"), ref);
+            keep.push(copy === annot ? annots.get(a) : ctx.register(copy));
           }
         }
         leaf.set(PDFName.of("Annots"), keep);
       }
 
-      // First tile reuses the original page.ref so document outline bookmarks stay valid.
-      let ref = page.ref;
-      if (k > 0) ref = ctx.register(leaf);
-      else ctx.assign(ref, leaf);
       kids.push(ref);
     }
 
@@ -355,5 +429,6 @@ export async function splitPdfColumns(
 
   tree.set(PDFName.of("Kids"), kids);
   tree.set(PDFName.of("Count"), ctx.obj(kids.size()));
+  remapDestinations(doc, byPage);
   return doc.save();
 }

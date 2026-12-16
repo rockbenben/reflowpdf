@@ -40,7 +40,6 @@
     "colAuto": "自动检测",
     "col1": "强制单栏",
     "col2": "强制双栏",
-    "col3": "强制三栏",
     "col4": "强制四栏",
     "fontScale": "字号缩放",
     "fontScaleValue": "字号缩放：{scale}×",

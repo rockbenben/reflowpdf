@@ -40,7 +40,6 @@
     "colAuto": "自動検出",
     "col1": "1 段に固定",
     "col2": "2 段に固定",
-    "col3": "3 段に固定",
     "col4": "4 段に固定",
     "fontScale": "文字倍率",
     "fontScaleValue": "文字倍率：{scale}×",

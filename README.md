@@ -126,7 +126,7 @@ const out = await convertPdf(
     onEngineProgress: ({ loaded, total, source }) => {},
     signal: controller.signal, // 取消:终止 worker,promise 以 AbortError 拒绝
     // 以下仅 reflow 模式生效:
-    columns: "auto", // 1 | 2 | 3 | 4 | "auto"
+    columns: "auto", // 1 | 2 | 4 | "auto"
     fontScale: 1.0, // 字号倍数
     trimMargins: true,
     // 以下仅 split 模式生效:

@@ -40,7 +40,6 @@
     "colAuto": "Auto-detect",
     "col1": "Force single column",
     "col2": "Force two columns",
-    "col3": "Force 3 columns",
     "col4": "Force 4 columns",
     "fontScale": "Font scale",
     "fontScaleValue": "Font scale: {scale}×",

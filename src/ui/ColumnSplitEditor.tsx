@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Collapse, ConfigProvider, Input, InputNumber, Space, Switch, Typography } from "antd";
 import {
   AimOutlined,
@@ -87,6 +87,15 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
   const renderQueueRef = useRef<Promise<void>>(Promise.resolve());
   const valueRef = useRef(value);
   valueRef.current = value;
+
+  const detectionId = useRef(0);
+  useLayoutEffect(() => {
+    setDetectNotice(null);
+    return () => {
+      // Invalidate pending text extraction before the next preview or edit commits.
+      detectionId.current++;
+    };
+  }, [file, pageNo, value]);
 
   const skipError = useMemo(() => {
     try {
@@ -207,11 +216,15 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
     const doc = docRef.current;
     const util = utilRef.current;
     if (!doc || !util) return;
+    const id = ++detectionId.current;
     setDetectNotice(null);
     try {
       const page = await doc.getPage(pageNo);
+      if (id !== detectionId.current) return;
       const vp = page.getViewport({ scale: 1 });
       const content = await page.getTextContent();
+      page.cleanup?.();
+      if (id !== detectionId.current) return;
       const items: TextItem[] = [];
       for (const it of content.items) {
         if (!it.str?.trim() || !it.transform || typeof it.width !== "number" || typeof it.height !== "number") {
@@ -228,7 +241,6 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
           str: it.str,
         });
       }
-      page.cleanup?.();
 
       const cur = valueRef.current;
       const detected =
@@ -246,7 +258,7 @@ export function ColumnSplitEditor({ file, value, onChange, messages }: ColumnSpl
         rowCuts: cur.rows === 1 ? detected.rowCuts : cur.rowCuts,
       });
     } catch {
-      setDetectNotice(messages.splitAutoDetectNone);
+      if (id === detectionId.current) setDetectNotice(messages.splitAutoDetectNone);
     }
   }, [pageNo, onChange, messages.splitAutoDetectNone]);
 

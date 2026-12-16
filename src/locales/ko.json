@@ -40,7 +40,6 @@
     "colAuto": "자동 감지",
     "col1": "1단 고정",
     "col2": "2단 고정",
-    "col3": "3단 고정",
     "col4": "4단 고정",
     "fontScale": "글꼴 배율",
     "fontScaleValue": "글꼴 배율: {scale}×",

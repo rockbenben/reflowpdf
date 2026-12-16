@@ -68,9 +68,12 @@ describe("optionsToArgs", () => {
     expect(a[a.indexOf("-col") + 1]).toBe("2");
   });
 
-  it("reflow: forces 3 or 4 columns with -col 3 / -col 4", () => {
-    const a3 = optionsToArgs({ layout: "reflow", columns: 3 });
-    expect(a3[a3.indexOf("-col") + 1]).toBe("3");
+  it("reflow: ignores unsupported 3-column input instead of silently forcing 4", () => {
+    // @ts-expect-error Legacy JavaScript callers can still pass 3.
+    expect(optionsToArgs({ layout: "reflow", columns: 3 })).not.toContain("-col");
+  });
+
+  it("reflow: supports the engine's four-column limit", () => {
     const a4 = optionsToArgs({ layout: "reflow", columns: 4 });
     expect(a4[a4.indexOf("-col") + 1]).toBe("4");
   });

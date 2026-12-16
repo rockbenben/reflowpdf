@@ -39,8 +39,8 @@ export interface ConvertOptions {
   fontScale?: number;
   /** [reflow only] trim white margins. Default true. (preserve always trims.) */
   trimMargins?: boolean;
-  /** [reflow only] column handling: force 1..4, or "auto" to detect. */
-  columns?: 1 | 2 | 3 | 4 | "auto";
+  /** [reflow only] column handling: limit to 1, 2 or 4 columns, or "auto" to detect. */
+  columns?: 1 | 2 | 4 | "auto";
   /** [split only] lossless N×M column/row crop split options. */
   split?: ColumnSplitOptions;
   /** progress callback as pages are processed. */
@@ -93,7 +93,7 @@ export function optionsToArgs(opts: ConvertOptions = {}): string[] {
     // reflow: intentionally NO -mode flag — k2pdfopt's *default* behavior is
     // full text re-flow (verified: emits flowed word stream). The reflow-only
     // knobs below (columns/fontScale/margins) tune that default.
-    if (typeof opts.columns === "number" && opts.columns >= 1 && opts.columns <= 4) {
+    if (opts.columns === 1 || opts.columns === 2 || opts.columns === 4) {
       args.push("-col", String(opts.columns));
     }
     if (typeof opts.fontScale === "number" && opts.fontScale > 0) {

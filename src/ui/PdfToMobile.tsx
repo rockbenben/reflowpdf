@@ -112,7 +112,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const [toolTab, setToolTab] = useState<"auto" | "split">("auto");
   const [layout, setLayout] = useState<AutoLayout>("magnify");
   const [device, setDevice] = useState<"phone" | "tablet">("phone");
-  const [columns, setColumns] = useState<1 | 2 | 3 | 4 | "auto">("auto");
+  const [columns, setColumns] = useState<1 | 2 | 4 | "auto">("auto");
   const [fontScale, setFontScale] = useState(1);
   const [trimMargins, setTrimMargins] = useState(true);
   const [advOpen, setAdvOpen] = useState(false);
@@ -488,7 +488,6 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                                       { label: t("colAuto"), value: "auto" },
                                       { label: t("col1"), value: 1 },
                                       { label: t("col2"), value: 2 },
-                                      { label: t("col3"), value: 3 },
                                       { label: t("col4"), value: 4 },
                                     ]}
                                   />
