@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF sang HTML",
+    "htmlFormat": "Định dạng ảnh",
+    "htmlWidth": "Chiều rộng trang",
+    "htmlQuality": "Chất lượng",
+    "htmlToc": "Mục lục",
+    "htmlSingle": "Một tệp HTML",
+    "htmlExport": "Xuất {format}",
+    "htmlDownload": "Tải {format}",
+    "htmlDesc": "Đọc ngoại tuyến với bố cục gốc. Các trang trở thành ảnh nên không thể tìm hoặc sao chép văn bản. Mã hóa AVIF mất nhiều thời gian hơn.",
+    "htmlUnzip": "Giải nén ZIP và mở index.html.",
     "title": "PDF cho Di động",
     "subtitle": "Phóng to hoặc sắp xếp lại PDF bố cục máy tính để đọc dọc thoải mái trên điện thoại",
     "privacy": "Tệp không bao giờ rời khỏi thiết bị — mọi thứ xử lý cục bộ trong trình duyệt.",

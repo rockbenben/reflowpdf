@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF to HTML",
+    "htmlFormat": "Image format",
+    "htmlWidth": "Page width",
+    "htmlQuality": "Quality",
+    "htmlToc": "Contents",
+    "htmlSingle": "Single HTML file",
+    "htmlExport": "Export {format}",
+    "htmlDownload": "Download {format}",
+    "htmlDesc": "Read offline with the original layout. Pages become images, so text cannot be searched or copied. AVIF takes longer to encode.",
+    "htmlUnzip": "Extract the ZIP and open index.html.",
     "title": "PDF to Mobile",
     "subtitle": "Enlarge / reflow a desktop-layout PDF into a phone-friendly portrait layout",
     "privacy": "Files never leave your device — everything runs locally in your browser.",

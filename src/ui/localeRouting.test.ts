@@ -121,11 +121,9 @@ describe("formatMessage", () => {
 });
 
 describe("19 locale bundles", () => {
-  it("loads the matching Ant Design locale for each language", async () => {
-    for (const meta of LOCALES) {
-      const pack = await loadAntdLocale(meta.code);
-      expect(pack.locale, meta.code).toBe(meta.code === "bn" ? "bn-bd" : meta.htmlLang.toLowerCase());
-    }
+  it.each(LOCALES)("loads the matching Ant Design locale for $code", async (meta) => {
+    const pack = await loadAntdLocale(meta.code);
+    expect(pack.locale).toBe(meta.code === "bn" ? "bn-bd" : meta.htmlLang.toLowerCase());
   });
 
   it("keeps regional metadata aligned with web-tools", () => {

@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF para HTML",
+    "htmlFormat": "Formato de imagem",
+    "htmlWidth": "Largura da página",
+    "htmlQuality": "Qualidade",
+    "htmlToc": "Índice",
+    "htmlSingle": "Arquivo HTML único",
+    "htmlExport": "Exportar {format}",
+    "htmlDownload": "Baixar {format}",
+    "htmlDesc": "Leia offline com o layout original. As páginas viram imagens e não é possível pesquisar ou copiar o texto. AVIF demora mais.",
+    "htmlUnzip": "Extraia o ZIP e abra index.html.",
     "title": "PDF para Celular",
     "subtitle": "Amplie ou ajuste PDFs de tela larga para leitura confortável em pé no celular",
     "privacy": "Os arquivos nunca saem do seu dispositivo — tudo roda localmente no navegador.",

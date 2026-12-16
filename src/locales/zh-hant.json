@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF 轉 HTML",
+    "htmlFormat": "圖片格式",
+    "htmlWidth": "頁面寬度",
+    "htmlQuality": "圖片品質",
+    "htmlToc": "目錄",
+    "htmlSingle": "單一 HTML 檔案",
+    "htmlExport": "匯出 {format}",
+    "htmlDownload": "下載 {format}",
+    "htmlDesc": "保留原版面，方便離線閱讀。頁面會轉為圖片，內文無法搜尋或複製。AVIF 編碼較慢。",
+    "htmlUnzip": "解壓縮 ZIP 後開啟 index.html。",
     "title": "PDF 轉手機版",
     "subtitle": "將電腦版面的 PDF 放大 / 重排成適合手機直式閱讀的版式",
     "privacy": "檔案不上傳，全部在你的瀏覽器本機處理。",

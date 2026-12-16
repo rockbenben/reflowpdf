@@ -35,6 +35,7 @@ import {
 } from "./ColumnSplitEditor.js";
 import { ModeDiagram, type ModeDiagramKind } from "./ModeDiagram.js";
 import { formatMessage, zh, type Messages } from "./messages.js";
+import { defaultHtml, HtmlSettings } from "./HtmlSettings.js";
 
 type ConvertFn = (input: Uint8Array, opts: ConvertOptions) => Promise<Uint8Array>;
 
@@ -109,7 +110,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const [result, setResult] = useState<{ url: string; size: number; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [toolTab, setToolTab] = useState<"auto" | "split">("auto");
+  const [toolTab, setToolTab] = useState<"auto" | "split" | "html">("auto");
+  const [html, setHtml] = useState(defaultHtml);
+  const htmlFormat = html.zip ? "ZIP" : "HTML";
+  const isZip = toolTab === "html" && html.zip;
   const [layout, setLayout] = useState<AutoLayout>("magnify");
   const [device, setDevice] = useState<"phone" | "tablet">("phone");
   const [columns, setColumns] = useState<1 | 2 | 4 | "auto">("auto");
@@ -269,20 +273,28 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           if (code === "noTextLayerFallback") setNotice(t("noticeNoTextLayer"));
         },
       };
-      const out = await convertFn(input, opts);
+      const base = file.name.replace(/\.pdf$/i, "");
+      const blob = toolTab === "html"
+        ? await (await import("../engine/pdfToHtml.js")).pdfToHtml(
+            input, html, base, t("htmlToc"), ac.signal,
+            (page, total) => opts.onProgress?.({ page, total }),
+          )
+        : new Blob([await convertFn(input, opts) as BlobPart], { type: "application/pdf" });
+      ac.signal.throwIfAborted();
       setPct(100);
-      const blob = new Blob([out as BlobPart], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
       const suffix =
+        toolTab === "html" ? (html.zip ? ".zip" : ".html") :
         toolTab === "split" ? "-split.pdf" : device === "tablet" ? "-tablet.pdf" : "-mobile.pdf";
-      const name = file.name.replace(/\.pdf$/i, "") + suffix;
+      const name = base + suffix;
       // Re-converting (e.g. after tweaking a layout option) replaces the result;
       // revoke the previous blob URL so it doesn't leak.
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
-      setResult({ url, size: out.byteLength, name });
+      setResult({ url, size: blob.size, name });
       setPhase("done");
     } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") {
+      if (abortRef.current !== ac) return;
+      if (ac.signal.aborted || (e instanceof DOMException && e.name === "AbortError")) {
         // The worker died with its half-fetched engine, so nothing partial stuck.
         const reason = abortNoticeRef.current;
         abortNoticeRef.current = null;
@@ -300,9 +312,9 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       else setErrorKey("errGeneric");
       setPhase("error");
     } finally {
-      abortRef.current = null;
+      if (abortRef.current === ac) abortRef.current = null;
     }
-  }, [file, toolTab, effectiveLayout, device, columns, fontScale, trimMargins, splitConfig, splitSkipError, convertFn, t]);
+  }, [file, toolTab, html, effectiveLayout, device, columns, fontScale, trimMargins, splitConfig, splitSkipError, convertFn, t]);
 
   // One status line while busy: engine bytes first (they dominate a first run),
   // then page progress.
@@ -400,7 +412,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           className="rp-mode-tabs"
           destroyOnHidden
           activeKey={toolTab}
-          onChange={(k) => changeSetting(() => setToolTab(k as "auto" | "split"))}
+          onChange={(k) => changeSetting(() => setToolTab(k as typeof toolTab))}
           items={[
             {
               key: "auto",
@@ -549,6 +561,17 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                 </div>
               ),
             },
+            {
+              key: "html",
+              label: (
+                <span className="rp-tab-item">
+                  <span className="rp-tab-title">{t("tabHtml")}</span>
+                  <span className="rp-tab-sub">AVIF · WebP · JPEG</span>
+                </span>
+              ),
+              children: <HtmlSettings value={html} messages={messages}
+                onChange={(next) => changeSetting(() => setHtml(next))} />,
+            },
           ]}
         />
 
@@ -563,6 +586,8 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           >
             {phase === "busy"
               ? `${t("converting")}…`
+              : toolTab === "html"
+                ? formatMessage(t("htmlExport"), { format: htmlFormat })
               : toolTab === "split"
                 ? t("splitConvert")
                 : device === "tablet"
@@ -608,21 +633,23 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                 </div>
               </div>
               <div className="rp-result-actions">
-                <Button
+                {!isZip && <Button
                   icon={<ExportOutlined />}
                   href={result.url}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
                   {t("openPreview")}
-                </Button>
+                </Button>}
                 <div data-testid="download-btn">
                   <Button
                     type="primary"
                     icon={<DownloadOutlined />}
                     onClick={() => saveAs(result.url, result.name)}
                   >
-                    {toolTab === "split"
+                    {toolTab === "html"
+                      ? formatMessage(t("htmlDownload"), { format: htmlFormat })
+                      : toolTab === "split"
                       ? t("splitDownload")
                       : device === "tablet"
                         ? t("downloadTablet")
@@ -632,11 +659,12 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                 </div>
               </div>
             </div>
-            <iframe
-              title={t("previewTitle")}
+            {!isZip && <iframe
+              title={toolTab === "html" ? t("tabHtml") : t("previewTitle")}
+              sandbox={toolTab === "html" ? "" : undefined}
               src={result.url}
               className="rp-preview"
-            />
+            />}
           </div>
         )}
       </div>

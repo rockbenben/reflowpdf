@@ -12,6 +12,8 @@ import { zh } from "./messages.js";
 // its temporal dead zone.
 const { saveAs } = vi.hoisted(() => ({ saveAs: vi.fn() }));
 vi.mock("file-saver", () => ({ saveAs }));
+const { exportHtml } = vi.hoisted(() => ({ exportHtml: vi.fn() }));
+vi.mock("../engine/pdfToHtml.js", () => ({ pdfToHtml: exportHtml }));
 
 afterEach(cleanup);
 
@@ -54,6 +56,33 @@ function pickFile() {
 }
 
 describe("PdfToMobile", () => {
+  it("exports HTML with defaults, then replaces its preview with a ZIP download", async () => {
+    const convert = vi.fn();
+    exportHtml.mockResolvedValue(new Blob(["html"]));
+    render(<PdfToMobile convert={convert} />);
+    pickFile();
+    fireEvent.click(screen.getByText(zh.tabHtml));
+    const run = screen.getByTestId("convert-btn").querySelector("button")!;
+    fireEvent.click(run);
+    await screen.findByTestId("download-btn");
+    expect(exportHtml.mock.calls[0][1]).toEqual({
+      format: "avif", width: 1200, quality: 50, bookmarks: true, zip: false,
+    });
+    expect(document.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
+    expect(screen.getByText(/doc\.html/)).toBeTruthy();
+    fireEvent.click(screen.getByText("ZIP"));
+    expect(screen.queryByTestId("download-btn")).toBeNull();
+    fireEvent.click(screen.getByText("WebP"));
+    fireEvent.click(screen.getByRole("switch", { name: zh.htmlToc }));
+    fireEvent.click(run);
+    const download = await screen.findByTestId("download-btn");
+    expect(exportHtml.mock.calls[1][1]).toMatchObject({ format: "webp", bookmarks: false, zip: true });
+    expect(document.querySelector("iframe")).toBeNull();
+    fireEvent.click(download.querySelector("button")!);
+    expect(saveAs).toHaveBeenLastCalledWith("blob:mock", "doc.zip");
+    expect(convert).not.toHaveBeenCalled();
+  });
+
   it("renders the title, dragger and a disabled convert button initially", () => {
     render(<PdfToMobile convert={vi.fn()} />);
     expect(screen.getByText(zh.title)).toBeTruthy();

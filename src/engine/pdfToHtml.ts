@@ -1,0 +1,165 @@
+import { Zip, ZipPassThrough, strToU8 } from "fflate";
+import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
+
+declare const __PDFJS_ASSETS__: string;
+
+export interface HtmlOptions {
+  format: "avif" | "webp" | "jpeg";
+  width: number;
+  quality: number;
+  zip: boolean;
+  bookmarks: boolean;
+}
+
+function escapeHtml(text: string) {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+// Only copy internal page targets. Never embed PDF actions, URLs or markup.
+export async function outlineHtml(pdf: PDFDocumentProxy) {
+  type Outline = Awaited<ReturnType<PDFDocumentProxy["getOutline"]>>;
+  async function list(items: Outline): Promise<string> {
+    let html = "";
+    for (const item of items ?? []) {
+      let page = -1;
+      try {
+        const dest = typeof item.dest === "string" ? await pdf.getDestination(item.dest) : item.dest;
+        if (dest?.length) page = Number.isInteger(dest[0]) ? dest[0] : await pdf.getPageIndex(dest[0]);
+      } catch {
+        // A broken target can still have useful children.
+      }
+      const title = escapeHtml(item.title);
+      const children = await list(item.items);
+      if (page >= 0 && page < pdf.numPages) {
+        html += `<li><a href="#p${page + 1}">${title}</a>${children}</li>`;
+      } else if (children) html += `<li>${title}${children}</li>`;
+    }
+    return html ? `<ul>${html}</ul>` : "";
+  }
+  return list(await pdf.getOutline());
+}
+
+function dataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+export function htmlWriter(opts: HtmlOptions, title: string, toc: string, tocLabel: string) {
+  const parts: BlobPart[] = [];
+  const zip = opts.zip ? new Zip((error, chunk) => {
+    if (error) throw error;
+    parts.push(chunk as BlobPart);
+  }) : null;
+  function addFile(name: string, bytes: Uint8Array) {
+    const file = new ZipPassThrough(name);
+    zip!.add(file);
+    file.push(bytes, true);
+  }
+  const html: BlobPart[] = zip ? [] : parts;
+  html.push(`<!doctype html><html dir="auto"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'">
+<title>${escapeHtml(title)}</title><style>
+body{margin:0 auto;max-width:${opts.width}px;background:#e8ebee;color:#192838;font:16px/1.6 system-ui,sans-serif}
+img{display:block;width:100%;height:auto;margin:0 auto 10px;background:white}
+nav{padding:1rem;background:white;margin-bottom:10px;overflow-wrap:anywhere}
+ul{padding-inline-start:1.3rem}a{color:#155a90}li{margin:.35rem 0}
+.top{position:fixed;bottom:1rem;inset-inline-end:1rem;background:#19334b;color:white;border-radius:50%;text-align:center;width:44px;line-height:44px;text-decoration:none}
+@media print{body{background:white}nav,.top{display:none}img{margin:0;break-after:page}}
+</style></head><body>`);
+  if (toc) html.push(`<nav id="toc"><strong>${escapeHtml(tocLabel)}</strong>${toc}</nav>
+<a class="top" href="#toc" aria-label="${escapeHtml(tocLabel)}">↑</a>`);
+  return {
+    async page(n: number, height: number, bytes: ArrayBuffer) {
+      let src = `images/${n}.${opts.format}`;
+      if (zip) addFile(src, new Uint8Array(bytes));
+      else src = await dataUrl(new Blob([bytes], { type: "image/" + opts.format }));
+      const tag = `<img id="p${n}" width="${opts.width}" height="${height}" alt="${n}" loading="lazy" src="${src}">\n`;
+      // Release each page's Base64 string before rendering the next page.
+      html.push(zip ? tag : new Blob([tag]));
+    },
+    finish() {
+      html.push("</body></html>");
+      if (zip) {
+        addFile("index.html", strToU8(html.join("")));
+        zip.end();
+      }
+      return new Blob(parts, { type: zip ? "application/zip" : "text/html;charset=utf-8" });
+    },
+  };
+}
+
+export async function pdfToHtml(
+  input: Uint8Array, opts: HtmlOptions, title: string, tocLabel: string,
+  signal: AbortSignal, progress: (page: number, total: number) => void,
+) {
+  const [pdfjs, pdfjsWorker] = await Promise.all([
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.mjs"),
+  ]);
+  signal.throwIfAborted();
+  (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = pdfjsWorker;
+  const assets = new URL(__PDFJS_ASSETS__, import.meta.url).href;
+  const task = pdfjs.getDocument({
+    data: input,
+    cMapUrl: assets + "cmaps/",
+    standardFontDataUrl: assets + "standard_fonts/",
+    iccUrl: assets + "iccs/",
+    wasmUrl: assets + "wasm/",
+    useSystemFonts: false,
+  });
+  const canvas = document.createElement("canvas");
+  let worker: Worker | undefined;
+  let cancelRender: (() => void) | undefined;
+  let rejectEncode: ((error: unknown) => void) | undefined;
+  const abort = () => {
+    cancelRender?.();
+    rejectEncode?.(signal.reason);
+    void task.destroy();
+  };
+  signal.addEventListener("abort", abort);
+  try {
+    const pdf = await task.promise;
+    const toc = opts.bookmarks ? await outlineHtml(pdf) : "";
+    const writer = htmlWriter(opts, title, toc, tocLabel);
+    for (let n = 1; n <= pdf.numPages; n++) {
+      signal.throwIfAborted();
+      const page = await pdf.getPage(n);
+      const viewport = page.getViewport({ scale: opts.width / page.getViewport({ scale: 1 }).width });
+      const height = Math.max(1, Math.ceil(viewport.height));
+      if (height > 16383 || height * opts.width > 16_000_000) throw new Error("Page too large");
+      canvas.width = opts.width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: true })!;
+      const render = page.render({ canvas, canvasContext: ctx, viewport });
+      cancelRender = () => render.cancel();
+      await render.promise;
+      cancelRender = undefined;
+      const image = ctx.getImageData(0, 0, canvas.width, height);
+      canvas.width = 0;
+      page.cleanup();
+      signal.throwIfAborted();
+      worker ??= new Worker(new URL("./imageEncoder.worker.ts", import.meta.url), { type: "module" });
+      const encoder = worker;
+      const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
+        rejectEncode = reject;
+        encoder.onmessage = ({ data }) => typeof data === "string" ? reject(new Error(data)) : resolve(data);
+        encoder.onerror = (e) => reject(new Error(e.message));
+        encoder.postMessage({ image, format: opts.format, quality: opts.quality }, [image.data.buffer]);
+      });
+      rejectEncode = undefined;
+      await writer.page(n, height, bytes);
+      progress(n, pdf.numPages);
+    }
+    return writer.finish();
+  } finally {
+    signal.removeEventListener("abort", abort);
+    worker?.terminate();
+    canvas.width = 0;
+    if (!signal.aborted) await task.destroy();
+  }
+}

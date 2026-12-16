@@ -45,6 +45,17 @@ ReflowPDF fixes "the PDF text is too small on my phone, I keep pinch-zooming" �
 
 > 🔒 Privacy: conversion runs in the browser via WebAssembly; your PDF is **never uploaded**.
 
+## PDF to HTML
+
+Choose **PDF to HTML** for an offline, continuously scrolling reader. The defaults are AVIF, 1200 px wide and quality 50. You can also choose WebP or JPEG and adjust the width and quality. Enable **Contents** to turn internal PDF bookmarks into page links.
+
+- **Single HTML file** embeds the images for easy sharing and preview.
+- **ZIP** contains `index.html` and `images/`. Extract the archive and open `index.html`, or host both together. This avoids Base64 overhead for longer documents.
+
+The browser loads the selected encoder on demand and converts one page at a time. Images preserve the layout but make the body text unsearchable and unselectable. AVIF takes longer to encode. Text-heavy PDFs may grow in size.
+
+Thanks to [mrfragger](https://github.com/rockbenben/reflowpdf/issues/2#issuecomment-7765463444) for suggesting AVIF web export.
+
 ## Use it online
 
 Open the [demo](https://pdf.newzone.top/en/) → drop a PDF → pick a mode →

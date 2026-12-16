@@ -471,7 +471,7 @@ body {
 .rp-converter .rp-mode-tabs .ant-tabs-nav .ant-tabs-nav-list {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   padding: 5px;
   border-radius: 12px;
@@ -501,6 +501,8 @@ body {
 }
 
 .rp-tab-item {
+  white-space: normal;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1334,10 +1336,11 @@ body {
     margin: 4px auto 18px;
   }
 
-  .rp-mode-tabs .ant-tabs-tab {
-    padding: 8px 6px;
+  .rp-converter .rp-mode-tabs .ant-tabs-nav .ant-tabs-tab {
+    padding: 8px 2px;
   }
 
+  .rp-tab-badge,
   .rp-tab-sub {
     display: none;
   }

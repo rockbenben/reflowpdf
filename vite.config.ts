@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
 
 // Sandbox dev/build for the browser demo (also GitHub Pages / EdgeOne Pages build).
 // - base "./" → works under any subpath (https://user.github.io/<repo>/ or /)
@@ -39,15 +40,32 @@ export default defineConfig(({ command }) => {
     root: "sandbox",
     base: "./",
     publicDir: "../dist",
+    // Keep the encoders' WASM URLs relative to their original ES modules in dev.
+    optimizeDeps: {
+      exclude: ["@jsquash/avif", "@jsquash/webp", "@jsquash/jpeg"],
+      include: ["wasm-feature-detect"],
+    },
     plugins: [react(), {
       name: "pages-engine",
       generateBundle() {
+        // PDF.js requests these on demand for e.g. CJK text and JPEG 2000 scans.
+        for (const dir of ["cmaps", "standard_fonts", "iccs", "wasm"]) {
+          const base = `node_modules/pdfjs-dist/${dir}`;
+          for (const file of readdirSync(base)) {
+            if (file.startsWith("quickjs")) continue;
+            this.emitFile({
+              type: "asset", fileName: `pdfjs/${dir}/${file}`, source: readFileSync(`${base}/${file}`),
+            });
+          }
+        }
         for (const [fileName, source] of Object.entries(assets)) {
           this.emitFile({ type: "asset", fileName, source });
         }
       },
     }],
     define: {
+      __PDFJS_ASSETS__: JSON.stringify(command === "build"
+        ? "../pdfjs/" : "/@fs/" + resolve("node_modules/pdfjs-dist").replaceAll("\\", "/") + "/"),
       __REPO_URL__: JSON.stringify(repoUrl),
       __SITE_URL__: JSON.stringify(siteUrl),
       __ENGINE_BASE_URL__: JSON.stringify(engineBaseUrl),

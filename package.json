@@ -33,7 +33,11 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
+    "@jsquash/avif": "^2.1.1",
+    "@jsquash/jpeg": "^1.6.0",
+    "@jsquash/webp": "^1.5.0",
     "antd": "^6.6.5",
+    "fflate": "^0.8.4",
     "file-saver": "^2.0.5",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.3.289",

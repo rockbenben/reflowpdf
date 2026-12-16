@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF 转 HTML",
+    "htmlFormat": "图片格式",
+    "htmlWidth": "页面宽度",
+    "htmlQuality": "图片质量",
+    "htmlToc": "目录",
+    "htmlSingle": "单个 HTML 文件",
+    "htmlExport": "导出 {format}",
+    "htmlDownload": "下载 {format}",
+    "htmlDesc": "保留原版式，方便离线阅读。页面会转为图片，正文无法搜索或复制。AVIF 编码较慢。",
+    "htmlUnzip": "解压 ZIP 后打开 index.html。",
     "title": "PDF 转手机版",
     "subtitle": "把电脑版式的 PDF 放大 / 重排成适合手机竖屏阅读的版式",
     "privacy": "文件不上传，全部在你的浏览器本地处理。",

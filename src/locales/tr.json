@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF’den HTML’ye",
+    "htmlFormat": "Görsel biçimi",
+    "htmlWidth": "Sayfa genişliği",
+    "htmlQuality": "Kalite",
+    "htmlToc": "İçindekiler",
+    "htmlSingle": "Tek HTML dosyası",
+    "htmlExport": "{format} olarak aktar",
+    "htmlDownload": "{format} indir",
+    "htmlDesc": "Özgün düzeni çevrimdışı okuyun. Sayfalar görsele dönüştüğü için metin aranamaz veya kopyalanamaz. AVIF daha uzun sürer.",
+    "htmlUnzip": "ZIP dosyasını çıkarıp index.html dosyasını açın.",
     "title": "Mobil için PDF",
     "subtitle": "Masaüstü düzenindeki PDF'leri telefonda dikey okumaya uygun şekilde büyütün veya yeniden akıtın",
     "privacy": "Dosyalar cihazınızdan asla çıkmaz — her şey tarayıcınızda yerel çalışır.",

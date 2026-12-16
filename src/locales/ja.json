@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF から HTML",
+    "htmlFormat": "画像形式",
+    "htmlWidth": "ページ幅",
+    "htmlQuality": "画質",
+    "htmlToc": "目次",
+    "htmlSingle": "単一の HTML ファイル",
+    "htmlExport": "{format} を出力",
+    "htmlDownload": "{format} をダウンロード",
+    "htmlDesc": "元のレイアウトでオフライン閲覧できます。各ページは画像になるため、本文の検索やコピーはできません。AVIF の変換には時間がかかります。",
+    "htmlUnzip": "ZIP を展開して index.html を開いてください。",
     "title": "スマホ向け PDF 変換",
     "subtitle": "PC 版レイアウトの PDF をスマホの縦画面で読みやすく拡大・再配置します",
     "privacy": "ファイルはアップロードされず、すべてブラウザ内でローカル処理されます。",

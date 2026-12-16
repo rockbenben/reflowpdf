@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF zu HTML",
+    "htmlFormat": "Bildformat",
+    "htmlWidth": "Seitenbreite",
+    "htmlQuality": "Qualität",
+    "htmlToc": "Inhalt",
+    "htmlSingle": "Eine HTML-Datei",
+    "htmlExport": "{format} exportieren",
+    "htmlDownload": "{format} herunterladen",
+    "htmlDesc": "Offline im Originalformat lesen. Die Seiten werden zu Bildern, der Text lässt sich weder durchsuchen noch kopieren. AVIF braucht mehr Zeit.",
+    "htmlUnzip": "ZIP entpacken und index.html öffnen.",
     "title": "PDF für Mobilgeräte",
     "subtitle": "Desktop-PDFs für bequemes Hochformat-Lesen auf dem Smartphone vergrößern oder umbrechen",
     "privacy": "Dateien verlassen Ihr Gerät nie — alles läuft lokal im Browser.",

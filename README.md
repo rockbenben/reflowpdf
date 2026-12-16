@@ -44,6 +44,17 @@ ReflowPDF 解决的是「PDF 在手机上字太小、要不停缩放」的问题
 
 > 🔒 隐私：转换在浏览器里通过 WebAssembly 完成，PDF **不上传**任何服务器。
 
+## PDF 转 HTML
+
+选择「PDF 转 HTML」即可生成可离线滚动阅读的网页。默认用 AVIF、宽度 1200 px、质量 50，也可改用 WebP 或 JPEG，自定义页面宽度和质量。开启「目录」会将 PDF 内部书签转为页内导航。
+
+- **单个 HTML 文件**内嵌所有图片，适合直接分享和预览。
+- **ZIP** 包含 `index.html` 和 `images/`，解压后打开 `index.html`，或将两者一起部署。长文档可用此方式避免 Base64 增加体积。
+
+页面逐页转成图片，保留原版式，正文无法搜索或复制。编码器按需加载，AVIF 耗时较长。实际体积取决于原稿和设置，纯文字 PDF 转换后可能变大。
+
+感谢 [mrfragger](https://github.com/rockbenben/reflowpdf/issues/2#issuecomment-7765463444) 提出 AVIF 网页导出建议。
+
 ## 在线使用
 
 打开 [Demo](https://pdf.newzone.top/zh/) → 拖入 PDF → 选模式 → 转换 → 下载。

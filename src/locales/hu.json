@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF → HTML",
+    "htmlFormat": "Képformátum",
+    "htmlWidth": "Oldalszélesség",
+    "htmlQuality": "Minőség",
+    "htmlToc": "Tartalomjegyzék",
+    "htmlSingle": "Egy HTML-fájl",
+    "htmlExport": "{format} exportálása",
+    "htmlDownload": "{format} letöltése",
+    "htmlDesc": "Offline olvasás az eredeti elrendezéssel. Az oldalak képekké válnak, a szöveg nem kereshető és nem másolható. Az AVIF kódolása lassabb.",
+    "htmlUnzip": "Csomagolja ki a ZIP-et, és nyissa meg az index.html fájlt.",
     "title": "PDF mobilra",
     "subtitle": "Asztali elrendezésű PDF nagyítása vagy újratördelése telefonbarát álló nézetbe",
     "privacy": "A fájlok nem hagyják el az eszközt — minden helyben, a böngészőben fut.",

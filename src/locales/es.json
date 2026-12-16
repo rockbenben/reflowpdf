@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF a HTML",
+    "htmlFormat": "Formato de imagen",
+    "htmlWidth": "Ancho de página",
+    "htmlQuality": "Calidad",
+    "htmlToc": "Índice",
+    "htmlSingle": "Un archivo HTML",
+    "htmlExport": "Exportar {format}",
+    "htmlDownload": "Descargar {format}",
+    "htmlDesc": "Lectura sin conexión con el diseño original. Las páginas se convierten en imágenes y el texto no se puede buscar ni copiar. AVIF tarda más.",
+    "htmlUnzip": "Descomprime el ZIP y abre index.html.",
     "title": "PDF a Móvil",
     "subtitle": "Amplía o remaqueta un PDF de escritorio para leerlo en vertical en el móvil",
     "privacy": "Los archivos nunca salen de tu dispositivo: todo se procesa localmente en tu navegador.",

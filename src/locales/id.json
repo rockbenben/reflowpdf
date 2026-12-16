@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF ke HTML",
+    "htmlFormat": "Format gambar",
+    "htmlWidth": "Lebar halaman",
+    "htmlQuality": "Kualitas",
+    "htmlToc": "Daftar isi",
+    "htmlSingle": "Satu file HTML",
+    "htmlExport": "Ekspor {format}",
+    "htmlDownload": "Unduh {format}",
+    "htmlDesc": "Baca secara luring dengan tata letak asli. Halaman menjadi gambar sehingga teks tidak bisa dicari atau disalin. AVIF membutuhkan waktu lebih lama.",
+    "htmlUnzip": "Ekstrak ZIP dan buka index.html.",
     "title": "PDF ke Ponsel",
     "subtitle": "Perbesar atau atur ulang PDF tata letak desktop agar nyaman dibaca vertikal di ponsel",
     "privacy": "File tidak pernah meninggalkan perangkat Anda — semuanya diproses lokal di browser.",

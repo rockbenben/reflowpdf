@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "PDF en HTML",
+    "htmlFormat": "Format d’image",
+    "htmlWidth": "Largeur de page",
+    "htmlQuality": "Qualité",
+    "htmlToc": "Sommaire",
+    "htmlSingle": "Fichier HTML unique",
+    "htmlExport": "Exporter en {format}",
+    "htmlDownload": "Télécharger le {format}",
+    "htmlDesc": "Lecture hors ligne avec la mise en page originale. Les pages deviennent des images, sans recherche ni copie du texte. L’encodage AVIF est plus lent.",
+    "htmlUnzip": "Décompressez le ZIP et ouvrez index.html.",
     "title": "PDF pour Mobile",
     "subtitle": "Agrandissez ou reformatez un PDF bureautique pour une lecture verticale sur téléphone",
     "privacy": "Vos fichiers restent sur votre appareil — tout s'exécute localement dans le navigateur.",

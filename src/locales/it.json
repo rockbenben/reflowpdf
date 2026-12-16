@@ -1,5 +1,15 @@
 {
   "ui": {
+    "tabHtml": "Da PDF a HTML",
+    "htmlFormat": "Formato immagine",
+    "htmlWidth": "Larghezza pagina",
+    "htmlQuality": "Qualità",
+    "htmlToc": "Indice",
+    "htmlSingle": "File HTML unico",
+    "htmlExport": "Esporta {format}",
+    "htmlDownload": "Scarica {format}",
+    "htmlDesc": "Lettura offline con il layout originale. Le pagine diventano immagini e il testo non si può cercare o copiare. AVIF richiede più tempo.",
+    "htmlUnzip": "Estrai lo ZIP e apri index.html.",
     "title": "PDF per Mobile",
     "subtitle": "Ingrandisci o adatta un PDF desktop per leggerlo comodamente in verticale su smartphone",
     "privacy": "I file non lasciano mai il tuo dispositivo: tutto avviene localmente nel browser.",
