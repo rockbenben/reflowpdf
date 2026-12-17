@@ -31,7 +31,8 @@ export async function outlineHtml(pdf: PDFDocumentProxy) {
       const title = escapeHtml(item.title);
       const children = await list(item.items);
       if (page >= 0 && page < pdf.numPages) {
-        html += `<li><a href="#p${page + 1}">${title}</a>${children}</li>`;
+        const number = page + 1;
+        html += `<li><a href="#p${number}"><bdi>${title}</bdi> <span>${number}</span></a>${children}</li>`;
       } else if (children) html += `<li>${title}${children}</li>`;
     }
     return html ? `<ul>${html}</ul>` : "";
@@ -68,6 +69,8 @@ body{margin:0 auto;max-width:${opts.width}px;background:#e8ebee;color:#192838;fo
 img{display:block;width:100%;height:auto;margin:0 auto 10px;background:white}
 nav{padding:1rem;background:white;margin-bottom:10px;overflow-wrap:anywhere}
 ul{padding-inline-start:1.3rem}a{color:#155a90}li{margin:.35rem 0}
+nav a{display:flex;justify-content:space-between;align-items:baseline;gap:1em}
+nav span{font-variant-numeric:tabular-nums}
 .top{position:fixed;bottom:1rem;inset-inline-end:1rem;background:#19334b;color:white;border-radius:50%;text-align:center;width:44px;line-height:44px;text-decoration:none}
 @media print{body{background:white}nav,.top{display:none}img{margin:0;break-after:page}}
 </style></head><body>`);

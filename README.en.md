@@ -47,11 +47,13 @@ ReflowPDF fixes "the PDF text is too small on my phone, I keep pinch-zooming" �
 
 For a tri-fold brochure with the cover on the right, choose **3 cols** and turn on **Separate odd and even pages**. Under **Odd pages**, choose **Custom** and move C before A. Leave **Even pages** set to left to right. Each side has its own grid and reading order. After choosing a PDF, navigate to the corresponding page to drag its cut lines. Turning the switch off restores the shared layout. Turning it back on restores both orders.
 
+For a mix of three- and four-column pages, start with **3 cols**. Select **Page range**, enter the original page numbers (e.g. `5` or `5, 8-10`), then select **Add**. Choose four columns for those pages, or two to read each pair of columns together. Other pages keep their existing layout.
+
 Your browser remembers the last tool, layout and export options locally. Changing PDFs resets cut positions, page ranges and pages to keep whole. The saved preferences exclude PDF content and filenames.
 
 ## PDF to HTML
 
-Choose **PDF to HTML** for an offline, continuously scrolling reader. The defaults are AVIF, 1200 px wide and quality 50. You can also choose WebP or JPEG and adjust the width and quality. Enable **Contents** to turn internal PDF bookmarks into page links.
+Choose **PDF to HTML** for an offline, continuously scrolling reader. The defaults are AVIF, 1200 px wide and quality 50. You can also choose WebP or JPEG and adjust the width and quality. Enable **Contents** to show the output page number beside each internal bookmark. Select the title or number to jump to that page.
 
 After splitting or reflowing, select **Export as HTML…** to review the generated PDF’s export options before starting. Choose Smaller (40), Balanced (50), Sharper (65), or set a custom value. Quality scales differ across formats. The result compares the exported size with the PDF used for conversion.
 

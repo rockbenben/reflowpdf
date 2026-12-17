@@ -20,7 +20,7 @@ describe("HTML export", () => {
     const task = getDocument({ data: await doc.save() });
     try {
       expect(await outlineHtml(await task.promise)).toBe(
-        '<ul><li>Part One<ul><li><a href="#p2">&lt;b&gt;&amp;</a></li></ul></li></ul>',
+        '<ul><li>Part One<ul><li><a href="#p2"><bdi>&lt;b&gt;&amp;</bdi> <span>2</span></a></li></ul></li></ul>',
       );
     } finally {
       await task.destroy();

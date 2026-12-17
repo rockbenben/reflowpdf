@@ -693,7 +693,8 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
             </div>
             {!isZip && <iframe
               title={toolTab === "html" ? t("tabHtml") : t("previewTitle")}
-              sandbox={toolTab === "html" ? "" : undefined}
+              // Firefox blocks blob: fragment links from opaque origins. Keep scripts disabled.
+              sandbox={toolTab === "html" ? "allow-same-origin" : undefined}
               src={result.url}
               className="rp-preview"
             />}

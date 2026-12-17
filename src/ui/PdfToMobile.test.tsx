@@ -134,7 +134,7 @@ describe("PdfToMobile", () => {
     expect(exportHtml.mock.calls[0][1]).toEqual({
       format: "avif", width: 1200, quality: 50, bookmarks: true, zip: false,
     });
-    expect(document.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
+    expect(document.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-same-origin");
     expect(screen.getByText(/doc\.html/)).toBeTruthy();
     fireEvent.click(screen.getByText("ZIP"));
     expect(screen.queryByTestId("download-btn")).toBeNull();
