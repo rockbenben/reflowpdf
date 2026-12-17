@@ -133,7 +133,7 @@
   "shell": {
     "pageTitle": "ReflowPDF — Mobil için PDF Büyüt & Akıt",
     "metaDescription": "Çok sütunlu PDF'leri telefonda okumak için tarayıcınızda büyütün, yeniden akıtın veya bölün — yükleme yok (k2pdfopt WASM).",
-    "ogImageAlt": "ReflowPDF iki sütunlu makale metnini telefon ekranı için büyütüyor",
+    "ogImageAlt": "ReflowPDF: Otomatik uyarlama, Sütun böl ve PDF'den HTML'ye ile telefonda daha kolay okuma; dosyalar cihazınızda kalır",
     "trust": "Tarayıcıda yerel · Yükleme yok",
     "h1": "Geniş PDF'leri telefonunuzda zahmetsizce okuyun",
     "lede": "Sütunları büyütün, sayfaları akıllıca akıtın veya kesim çizgilerini kayıpsız sürükleyin — %100 tarayıcınızda.",

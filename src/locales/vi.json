@@ -133,7 +133,7 @@
   "shell": {
     "pageTitle": "ReflowPDF — Phóng to & Dàn lại PDF cho Di động",
     "metaDescription": "Phóng to, dàn lại hoặc cắt chia cột PDF ngay trong trình duyệt để đọc trên điện thoại, không tải lên (k2pdfopt WASM).",
-    "ogImageAlt": "ReflowPDF phóng to chữ nhỏ bài báo hai cột thành kích thước dễ đọc trên điện thoại",
+    "ogImageAlt": "ReflowPDF: Tự động thích ứng, Cắt chia cột và PDF sang HTML để đọc dễ hơn trên điện thoại; tệp ở lại trên thiết bị của bạn",
     "trust": "Xử lý cục bộ · Không tải lên",
     "h1": "Đọc PDF khổ rộng thật dễ dàng trên điện thoại",
     "lede": "Phóng to cột, dàn lại trang thông minh hoặc kéo đường cắt không mất nét — 100% trong trình duyệt.",

@@ -133,7 +133,7 @@
   "shell": {
     "pageTitle": "ReflowPDF — Amplie e Ajuste PDFs para Celular",
     "metaDescription": "Amplie, reajuste ou divida PDFs multicoluna para leitura vertical no celular direto no navegador. Processo local com k2pdfopt WASM.",
-    "ogImageAlt": "ReflowPDF ampliando texto pequeno de artigo em duas colunas para leitura no celular",
+    "ogImageAlt": "ReflowPDF: Ajuste automático, Dividir colunas e PDF para HTML para ler melhor no celular; os arquivos ficam no seu dispositivo",
     "trust": "Local no navegador · Sem envio",
     "h1": "Deixe PDFs largos confortáveis para ler no celular",
     "lede": "Amplie colunas, reajuste páginas ou arraste linhas de corte sem perdas — 100% no navegador.",

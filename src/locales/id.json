@@ -133,7 +133,7 @@
   "shell": {
     "pageTitle": "ReflowPDF — Perbesar & Reflow PDF untuk Ponsel",
     "metaDescription": "Perbesar, atur ulang, atau potong PDF multi-kolom agar mudah dibaca di ponsel langsung di browser tanpa unggah file (k2pdfopt WASM).",
-    "ogImageAlt": "ReflowPDF memperbesar teks makalah dua kolom menjadi ukuran nyaman untuk layar ponsel",
+    "ogImageAlt": "ReflowPDF: Penyesuaian otomatis, Potong kolom, dan PDF ke HTML agar lebih mudah dibaca di ponsel; berkas tetap di perangkat Anda",
     "trust": "Lokal di browser · Tanpa unggah",
     "h1": "Buat PDF lebar mudah dibaca di ponsel Anda",
     "lede": "Perbesar kolom, reflow halaman cerdas, atau seret garis potong tanpa kehilangan kualitas — 100% di browser.",

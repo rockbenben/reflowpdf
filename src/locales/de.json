@@ -133,7 +133,7 @@
   "shell": {
     "pageTitle": "ReflowPDF — PDFs fürs Handy vergrößern & umbrechen",
     "metaDescription": "Mehrspaltige PDFs fürs Smartphone vergrößern, umbrechen oder schneiden — lokal im Browser ohne Upload (k2pdfopt WASM).",
-    "ogImageAlt": "ReflowPDF vergrößert zweispaltigen Paper-Text für bequemes Lesen auf dem Handy",
+    "ogImageAlt": "ReflowPDF: Auto-Anpassung, Spaltenschnitt und PDF zu HTML für bequemes Lesen auf dem Smartphone; Dateien bleiben auf Ihrem Gerät",
     "trust": "Lokal im Browser · Kein Upload",
     "h1": "Breite PDFs mühelos auf dem Smartphone lesen",
     "lede": "Spalten vergrößern, Seiten intelligent umbrechen oder Schnittlinien ziehen — 100 % lokal im Browser.",

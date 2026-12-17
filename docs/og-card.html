@@ -2,111 +2,89 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <title>ReflowPDF social card</title>
+    <title>ReflowPDF social card (ZH)</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <!--
-      ReflowPDF social card — 1200×630, rendered with the html-shot skill:
+      ReflowPDF 中文社交卡片 — 1280×640，用 html-shot 渲染：
         node <html-shot>/render.mjs docs/og-card.html docs/og-image.png
 
-      Two rules this card is built to:
-      1. Nothing is smaller than 40px. A social card is really seen at ~440px wide
-         (0.367×), and 40px is what still reads there. Anything below that is
-         decoration, so it carries no message.
-      2. Layout is in normal flow. The previous version absolutely positioned its
-         footer over vertically-centred content and the lines collided.
-
-      Copy is the four blocks marked COPY below; swap them for another language
-      and nothing else changes. Colours are the DESIGN.md tokens and nothing else.
+      文案与站点首屏（shell.h1 / shell.lede）及三个工作台标签保持一致。
+      两条约束：
+      1. 承载信息文字不小于 28px：卡片在信息流里通常只有约 440px 宽
+         （0.344×），更小的只能当纹理，不能承担信息。
+      2. 颜色只用下方声明的 DESIGN.md token；改动漂移会被 check-design-tokens 拦住。
     -->
     <style>
       :root {
         --bg: #f5f7fa;
         --panel: #ffffff;
+        --surface-subtle: #eef2f6;
         --graphite: #111820;
         --graphite-2: #475460;
         --muted: #5f6b76;
         --line: #dce3ea;
+        --line-2: #eaeff4;
         --lens: #1664c0;
+        --lens-soft: #ebf3fc;
         --reticle: #c8372d;
+        --success: #157347;
+        --success-soft: #ecfdf3;
         --disp: "Space Grotesk", "Inter", system-ui, sans-serif;
         --body: "Inter", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
         --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
       }
       * { margin: 0; padding: 0; box-sizing: border-box; }
       body {
-        width: 1200px; height: 630px; position: relative; overflow: hidden;
+        width: 1280px; height: 640px; position: relative; overflow: hidden;
         background: var(--bg); color: var(--graphite); font-family: var(--body);
-        padding: 78px 72px 40px;
+        padding: 54px 72px 38px;
         display: flex; flex-direction: column; justify-content: space-between;
         -webkit-font-smoothing: antialiased;
       }
 
       /* instrument ruler, same motif as the site header */
-      .ruler { position: absolute; left: 0; right: 0; top: 0; height: 22px; border-bottom: 1px solid var(--line); }
+      .ruler { position: absolute; left: 0; right: 0; top: 0; height: 20px; border-bottom: 1px solid var(--line); }
       .ruler::after {
         content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
         background-image: linear-gradient(90deg, var(--line) 1px, transparent 1px);
         background-size: 40px 100%;
       }
 
-      .stage { display: flex; align-items: center; gap: 60px; flex: 1; }
+      .stage { display: flex; align-items: center; justify-content: space-between; gap: 36px; flex: 1; }
 
       /* ---- left: what it is ---- */
-      .say { width: 620px; flex: none; }
-      .brand { font-family: var(--disp); font-weight: 700; font-size: 92px; letter-spacing: -0.02em; line-height: 1; }
-      .bar { width: 64px; height: 6px; background: var(--lens); border-radius: 3px; margin: 20px 0 26px; }
-      .h1 { font-weight: 600; font-size: 58px; line-height: 1.24; letter-spacing: -0.01em; }
+      .say { width: 640px; flex: none; }
+      .brand { font-family: var(--disp); font-weight: 700; font-size: 92px; letter-spacing: -0.025em; line-height: 0.95; }
+      .bar { width: 64px; height: 6px; background: var(--lens); border-radius: 3px; margin: 22px 0 24px; }
+      .h1 { font-weight: 700; font-size: 54px; line-height: 1.24; }
       .h1 .hl { color: var(--lens); }
-      .sub { font-size: 40px; line-height: 1.3; color: var(--graphite-2); margin-top: 24px; white-space: nowrap; }
+      .sub { font-size: 32px; line-height: 1.5; color: var(--graphite-2); margin-top: 20px; }
+      .sub strong { font-weight: 600; color: var(--graphite); }
 
-      /* ---- right: the mechanism, shown ---- */
-      .bench { width: 388px; flex: none; }
-      .page {
-        position: relative; background: var(--panel); border: 1px solid var(--line);
-        border-radius: 14px; padding: 24px; height: 268px; overflow: hidden;
+      /* ---- right: the three tools, named as in the workbench ---- */
+      .tools { width: 460px; flex: none; display: flex; flex-direction: column; gap: 14px; }
+      .tool {
+        display: flex; align-items: center; gap: 18px;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+        padding: 16px 20px;
+        box-shadow: 0 1px 2px rgba(17, 24, 32, 0.04), 0 12px 28px -18px rgba(17, 24, 32, 0.35);
       }
-      /* Dense source columns. Texture on purpose — at feed size it must read as
-         "small print", and it carries no message, so it is allowed below the
-         40px floor. */
-      .specimen {
-        font-size: 15px; line-height: 1.66; color: var(--muted); letter-spacing: 0.2px;
-        height: 220px; column-count: 2; column-gap: 16px;
-      }
-      /* Centred over the gutter — that seam between two columns is exactly what
-         the lens is reading, so it sits on it instead of hiding it. */
-      .loupe {
-        position: absolute; left: 104px; top: 52px; width: 180px; height: 180px;
-        border-radius: 50%; border: 3px solid var(--graphite); background: var(--panel);
-        box-shadow: 0 0 0 8px rgba(20, 26, 30, 0.05), 0 22px 40px -18px rgba(20, 26, 30, 0.5);
-        display: flex; align-items: center; justify-content: center;
-      }
-      .loupe span {
-        font-family: var(--disp); font-weight: 700; font-size: 54px; line-height: 1.08;
-        color: var(--lens); text-align: center; white-space: nowrap;
-      }
-      .loupe span i { display: block; font-style: normal; color: var(--graphite); }
-      .loupe::after {
-        content: ""; position: absolute; right: -14px; bottom: -14px; width: 46px; height: 9px;
-        background: var(--graphite); border-radius: 5px; transform: rotate(45deg);
-      }
-      .formula {
-        margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--line);
-        font-family: var(--mono); font-size: 40px; color: var(--graphite-2);
-        display: flex; align-items: baseline; gap: 10px; white-space: nowrap;
-      }
-      .formula b { font-weight: 500; color: var(--graphite); }
-      .formula em { font-style: normal; color: var(--reticle); }
+      .ico { flex: none; width: 60px; height: 60px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+      .ico svg { width: 38px; height: 38px; display: block; }
+      .ico.a { background: var(--lens-soft); color: var(--lens); }
+      .ico.b { background: var(--surface-subtle); color: var(--reticle); }
+      .ico.c { background: var(--success-soft); color: var(--success); }
+      .tt b { display: block; font-weight: 700; font-size: 36px; line-height: 1.15; }
+      .tt small { display: block; font-size: 28px; line-height: 1.25; color: var(--muted); margin-top: 3px; white-space: nowrap; }
 
-      .foot {
-        display: flex; justify-content: space-between; align-items: baseline;
-        font-family: var(--mono); font-size: 40px; color: var(--muted);
-      }
-      .foot .tag { color: var(--graphite-2); }
+      .foot { display: flex; justify-content: space-between; align-items: baseline; }
+      .foot .url { font-family: var(--mono); font-size: 38px; color: var(--muted); }
+      .foot .meta { font-size: 28px; color: var(--graphite-2); }
     </style>
   </head>
   <body>
@@ -116,27 +94,48 @@
       <div class="say">
         <div class="brand">ReflowPDF</div>
         <div class="bar"></div>
-        <!-- COPY 1 -->
-        <div class="h1">把小字分栏，重新<span class="hl">对焦</span>到手机。</div>
-        <!-- COPY 2 -->
-        <div class="sub">纯浏览器本地转换，文件不上传</div>
+        <div class="h1">让 PDF 更适合<br /><span class="hl">手机</span>阅读</div>
+        <div class="sub">自动调整排版，手动裁切分栏，<br />或导出离线网页。<strong>文件只在本机处理。</strong></div>
       </div>
 
-      <div class="bench">
-        <div class="page">
-          <!-- COPY 3 — the source document; texture, not message -->
-          <div class="specimen">
-            原生放大受几何约束：一个区块被缩放到铺满屏幕宽度时，能变大的倍数只取决于它原本有多窄。半栏宽的区块放大约两倍，满页宽的区块几乎不动。这正是双栏页能干净放大、而单栏页放大不了的原因——也是为什么在手机上让满宽文字变大，靠的是重排，而不是缩放。逐栏放大到铺满手机，或把整页重排成一条大字轨道，图与表整块放大、阅读顺序不变。
-          </div>
-          <!-- COPY 4 -->
-          <div class="loupe"><span>两倍<i>字号</i></span></div>
+      <div class="tools">
+        <div class="tool">
+          <span class="ico a" aria-hidden="true">
+            <svg viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="16" cy="16" r="10.5" />
+              <path d="M24 24l8 8" />
+              <path d="M11 13h10M11 19h7" />
+            </svg>
+          </span>
+          <div class="tt"><b>自动适配</b><small>4 种排版，保留矢量</small></div>
         </div>
-        <div class="formula"><b>字号</b> ≈ <em>屏宽</em> ÷ <em>栏宽</em></div>
+        <div class="tool">
+          <span class="ico b" aria-hidden="true">
+            <svg viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="4" width="26" height="30" rx="3" />
+              <path d="M19 1v36" stroke-dasharray="4 4.5" />
+              <path d="M10 11h5M10 17h5M10 23h5M23 11h5M23 17h5M23 23h5" stroke-width="2.2" />
+            </svg>
+          </span>
+          <div class="tt"><b>分栏裁切</b><small>无损矢量切割</small></div>
+        </div>
+        <div class="tool">
+          <span class="ico c" aria-hidden="true">
+            <svg viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="4" width="26" height="30" rx="3" />
+              <path d="M15 13l-4.5 6 4.5 6" />
+              <path d="M22.5 13l-3 12" />
+              <path d="M25 13l4.5 6-4.5 6" />
+            </svg>
+          </span>
+          <div class="tt"><b>PDF 转 HTML</b><small>离线滚动阅读</small></div>
+        </div>
       </div>
     </div>
 
     <div class="foot">
-      <span>pdf.newzone.top</span>
+      <span class="url">pdf.newzone.top</span>
+      <span class="meta">免费开源 · 19 种语言</span>
     </div>
   </body>
 </html>

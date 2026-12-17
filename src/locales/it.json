@@ -133,7 +133,7 @@
   "shell": {
     "pageTitle": "ReflowPDF — Ingrandisci e Adatta PDF per Mobile",
     "metaDescription": "Ingrandisci, adatta o dividi PDF multicolonna per leggerli in verticale sullo smartphone, tutto localmente nel browser con k2pdfopt WASM.",
-    "ogImageAlt": "ReflowPDF ingrandisce il testo a due colonne di un articolo per la lettura su telefono",
+    "ogImageAlt": "ReflowPDF: Adattamento auto, Dividi colonne e Da PDF a HTML per leggere meglio sul telefono; i file restano sul tuo dispositivo",
     "trust": "Locale nel browser · Nessun invio",
     "h1": "Leggi facilmente i PDF larghi sul tuo smartphone",
     "lede": "Ingrandisci colonne, adatta pagine o trascina linee di taglio senza perdite — 100% nel tuo browser.",

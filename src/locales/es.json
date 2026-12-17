@@ -133,7 +133,7 @@
   "shell": {
     "pageTitle": "ReflowPDF — Amplía y Reajusta PDFs para Móvil",
     "metaDescription": "Amplía, reajusta o divide PDFs multicolumna para leer en tu móvil, localmente en el navegador y sin subidas (k2pdfopt WASM).",
-    "ogImageAlt": "ReflowPDF ampliando el texto de un artículo de dos columnas para móvil",
+    "ogImageAlt": "ReflowPDF: Reajuste automático, Dividir columnas y PDF a HTML para leer mejor en el móvil; los archivos se quedan en tu dispositivo",
     "trust": "Local en navegador · Sin subidas",
     "h1": "Haz que los PDFs anchos se lean sin esfuerzo en el móvil",
     "lede": "Amplía columnas, reajusta páginas o arrastra líneas de corte sin pérdida — 100 % en tu navegador.",

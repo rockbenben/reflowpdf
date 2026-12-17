@@ -133,7 +133,7 @@
   "shell": {
     "pageTitle": "ReflowPDF — PDF 放大與重排，手機閱讀",
     "metaDescription": "將 PDF 放大與重排成適合手機閱讀的直式版面，純瀏覽器本機轉換、檔案不上傳，使用 k2pdfopt WebAssembly 引擎。",
-    "ogImageAlt": "ReflowPDF：放大鏡將論文的雙欄小字放大為手機上的清晰大字",
+    "ogImageAlt": "ReflowPDF：自動適配、分欄裁切和 PDF 轉 HTML，讓 PDF 更適合手機閱讀，檔案只在本機處理",
     "trust": "本機處理 · 不上傳檔案",
     "h1": "把寬版多欄 PDF 變成手機好讀的直式大字",
     "lede": "自動放大分欄或智慧重排，也支援拖曳紅線無損裁切。全程在你的瀏覽器本機完成。",

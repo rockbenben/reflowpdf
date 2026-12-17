@@ -133,7 +133,7 @@
   "shell": {
     "pageTitle": "ReflowPDF — PDF nagyítása és újratördelése telefonra",
     "metaDescription": "Többoszlopos PDF-ek nagyítása, újratördelése vagy darabolása telefonos álló olvasáshoz közvetlenül a böngészőben. A fájlok helyben maradnak (k2pdfopt WASM).",
-    "ogImageAlt": "A ReflowPDF olvasható mobilméretűre nagyítja egy kétoszlopos tanulmány apró szövegét",
+    "ogImageAlt": "ReflowPDF: Automatikus tördelés, Oszlopvágás és PDF → HTML a kényelmesebb telefonos olvasáshoz; a fájlok az eszközén maradnak",
     "trust": "Helyben a böngészőben · Feltöltés nélkül",
     "h1": "Olvass széles PDF-eket könnyedén a telefonodon",
     "lede": "Oszlopok nagyítása, intelligens újratördelés vagy veszteségmentes vágás húzható vonalakkal — 100%-ban a böngésződben.",

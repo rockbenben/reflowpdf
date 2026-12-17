@@ -133,7 +133,7 @@
   "shell": {
     "pageTitle": "ReflowPDF — Enlarge & Reflow PDFs for Phone",
     "metaDescription": "Enlarge, reflow, or split multi-column PDFs for portrait phone reading right in your browser. Files stay local (k2pdfopt WASM).",
-    "ogImageAlt": "ReflowPDF enlarging small two-column paper text to readable mobile size",
+    "ogImageAlt": "ReflowPDF: Auto reflow, Column split and PDF to HTML — make PDFs easier to read on your phone; files stay on your device",
     "trust": "Local in browser · Never uploaded",
     "h1": "Make PDFs easier to read on your phone",
     "lede": "Adapt the layout, split columns or export an offline web page. Files stay on your device.",

@@ -133,7 +133,7 @@
   "shell": {
     "pageTitle": "ReflowPDF — PDF 放大 / 重排，手机阅读",
     "metaDescription": "把 PDF 放大 / 重排成适合手机阅读的版式，纯浏览器本地转换，文件不上传。引擎 k2pdfopt 编译为 WebAssembly。",
-    "ogImageAlt": "ReflowPDF：放大镜把论文的双栏小字放大成手机上的两倍字号",
+    "ogImageAlt": "ReflowPDF：自动适配、分栏裁切和 PDF 转 HTML，让 PDF 更适合手机阅读，文件只在本机处理",
     "trust": "纯本地处理 · 不上传文件",
     "h1": "让 PDF 更适合手机阅读",
     "lede": "自动调整排版，手动裁切分栏，或导出离线网页。文件只在本机处理。",
