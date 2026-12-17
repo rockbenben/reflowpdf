@@ -5,7 +5,6 @@ import {
   Card,
   Progress,
   Segmented,
-  Select,
   Slider,
   Switch,
   Tabs,
@@ -128,7 +127,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const isZip = toolTab === "html" && html.zip;
   const [layout, setLayout] = useState<AutoLayout>(saved?.layout ?? "magnify");
   const [device, setDevice] = useState<Preferences["device"]>(saved?.device ?? "phone");
-  const [columns, setColumns] = useState<Preferences["columns"]>(saved?.columns ?? "auto");
+  // Older settings used "auto" for k2pdfopt's default two-column limit.
+  const [columns, setColumns] = useState<1 | 2 | 4>(
+    saved && saved.columns !== "auto" ? saved.columns : 2,
+  );
   const [fontScale, setFontScale] = useState(saved?.fontScale ?? 1);
   const [trimMargins, setTrimMargins] = useState(saved?.trimMargins ?? true);
   const [splitConfig, setSplitConfig] = useState<ColumnSplitConfig>(saved?.splitConfig ?? DEFAULT_SPLIT_CONFIG);
@@ -511,16 +513,13 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                     <div className="rp-reflow-knobs">
                       <div className="rp-setting">
                         <span>{t("columns")}</span>
-                        <Select
+                        <Segmented
+                          block
+                          className="rp-columns"
                           aria-label={t("columns")}
                           value={columns}
                           onChange={(v) => changeSetting(() => setColumns(v))}
-                          options={[
-                            { label: t("colAuto"), value: "auto" },
-                            { label: t("col1"), value: 1 },
-                            { label: t("col2"), value: 2 },
-                            { label: t("col4"), value: 4 },
-                          ]}
+                          options={[1, 2, 4] as const}
                         />
                       </div>
                       <div className="rp-setting">

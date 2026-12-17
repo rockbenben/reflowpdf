@@ -271,7 +271,7 @@ describe("PdfToMobile", () => {
     await waitFor(() => expect(convert).toHaveBeenCalledTimes(1));
     const [bytes, opts] = convert.mock.calls[0];
     expect(bytes).toBeInstanceOf(Uint8Array);
-    expect(opts).toMatchObject({ device: "phone", columns: "auto", trimMargins: true });
+    expect(opts).toMatchObject({ device: "phone", columns: 2, trimMargins: true });
 
     await screen.findByText(zh.resultTitle);
     expect(screen.getByTestId("download-btn")).toBeTruthy();
@@ -512,6 +512,8 @@ describe("PdfToMobile", () => {
     pickFile();
     expect(screen.queryByRole("switch", { name: zh.trimMargins })).toBeNull();
     fireEvent.click(screen.getByText(zh.layoutReflow));
+    expect((screen.getByRole("radio", { name: "2" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "4" }));
     fireEvent.click(screen.getByRole("switch", { name: zh.trimMargins }));
     fireEvent.click(screen.getByText(zh.tabHtml));
     fireEvent.click(screen.getByText(zh.tabAuto));
@@ -519,7 +521,7 @@ describe("PdfToMobile", () => {
     fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
     await screen.findByTestId("download-btn");
     expect(convert).toHaveBeenCalledWith(expect.any(Uint8Array), expect.objectContaining({
-      layout: "reflow", trimMargins: false,
+      layout: "reflow", columns: 4, trimMargins: false,
     }));
   });
 

@@ -636,13 +636,13 @@ body {
   transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.rp-converter .rp-mode-cards.ant-segmented .ant-segmented-item:hover:not(.ant-segmented-item-selected) {
+.rp-converter .rp-mode-cards.ant-segmented .ant-segmented-item:hover:not(:has(input:checked)) {
   border-color: var(--lens);
   background: var(--bg);
   color: var(--graphite);
 }
 
-.rp-converter .rp-mode-cards.ant-segmented .ant-segmented-item-selected {
+.rp-converter .rp-mode-cards.ant-segmented .ant-segmented-item:has(input:checked) {
   border-color: var(--lens);
   background: var(--lens-soft);
   color: var(--graphite);
@@ -694,7 +694,7 @@ body {
   overflow-wrap: break-word;
 }
 
-.rp-mode-cards .ant-segmented-item-selected .rp-mode-card-title {
+.rp-mode-cards .ant-segmented-item:has(input:checked) .rp-mode-card-title {
   color: var(--lens);
 }
 
