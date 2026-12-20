@@ -7,12 +7,15 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   const pages = document.getElementById("reader-pages").children;
   const toc = document.getElementById("toc");
   const tocOpen = document.getElementById("toc-open");
+  const tocCollapse = document.getElementById("toc-collapse");
+  const backdrop = document.getElementById("toc-backdrop");
   // The export ID distinguishes replacements at the same path; the path distinguishes copies.
   // Do not include URL fragments: a bookmark still belongs to the same file.
   const key = "reflowpdf-reader-page:" + form.dataset.book + ":" + location.protocol + "//" + location.host + location.pathname;
   const top = () => bar.getBoundingClientRect().height + 16;
   const inOutline = () => toc && pages.length && toc.getBoundingClientRect().bottom <= pages[0].getBoundingClientRect().top && toc.getBoundingClientRect().bottom > top();
-  let page = 0, saved = 0, timer, directed;
+  const showBar = () => bar.classList?.remove("is-hidden");
+  let page = 0, saved = 0, timer, directed, lastY = 0, tocLinks = [], activeToc = null;
   const numbered = value => Number.isInteger(value) && value >= 1 && value <= pages.length;
   function current() {
     const line = top() + 2;
@@ -28,6 +31,18 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   function mark(next) {
     page = next;
     input.placeholder = String(next);
+    if (tocLinks.length) {
+      let best = null;
+      for (const item of tocLinks) {
+        if (item.page <= next && (!best || item.page >= best.page)) best = item;
+      }
+      const hit = best ? best.link : null;
+      if (activeToc !== hit) {
+        activeToc?.removeAttribute?.("aria-current");
+        activeToc = hit;
+        activeToc?.setAttribute?.("aria-current", "location");
+      }
+    }
   }
   function save() {
     if (saved === page) return;
@@ -45,14 +60,22 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   function jump(next) {
     if (!numbered(next)) return;
     const dest = pages[next - 1];
+    showBar();
     window.scrollTo(0, window.scrollY + dest.getBoundingClientRect().top - top());
     directed = window.scrollY;
+    lastY = window.scrollY;
     mark(next);
     save();
   }
   document.addEventListener("DOMContentLoaded", () => {
     if (!pages.length) return;
     form.hidden = false;
+    tocLinks = toc?.querySelectorAll
+      ? Array.from(toc.querySelectorAll("a[href^='#p']")).map(link => {
+          const m = /^#p([1-9][0-9]*)$/.exec(link.getAttribute?.("href") || "");
+          return m ? { link, page: Number(m[1]) } : null;
+        }).filter(Boolean)
+      : [];
     const measure = () => document.documentElement.style.setProperty("--reader-offset", top() + "px");
     measure();
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(measure).observe(bar);
@@ -78,6 +101,7 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
       if (!inOutline()) jump(page);
     };
     size.addEventListener("change", realign);
+    tocCollapse?.addEventListener?.("change", realign);
     // Mobile browser controls can change the viewport height while scrolling.
     let width = window.innerWidth;
     window.addEventListener("resize", () => {
@@ -86,6 +110,15 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
       realign();
     });
     window.addEventListener("scroll", () => {
+      const maxY = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+      const y = Math.max(0, Math.min(window.scrollY, maxY));
+      if (y <= top() || tocOpen?.checked) {
+        showBar();
+        lastY = y;
+      } else if (Math.abs(y - lastY) >= 8) {
+        bar.classList?.toggle("is-hidden", y > lastY);
+        lastY = y;
+      }
       if (timer !== undefined) return;
       timer = setTimeout(() => { timer = undefined; track(); }, 120);
     }, { passive: true });
@@ -93,10 +126,24 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") track();
     });
-    if (toc && tocOpen) {
+    if (toc) {
       toc.addEventListener("click", event => {
-        if (event.target.closest?.("a[href]")) tocOpen.checked = false;
+        const link = event.target?.closest?.("a[href]");
+        if (!link) return;
+        if (tocOpen) tocOpen.checked = false;
+        const m = /^#p([1-9][0-9]*)$/.exec(link.getAttribute?.("href") || "");
+        if (m) {
+          event.preventDefault?.();
+          jump(Number(m[1]));
+        }
       });
+    }
+    if (backdrop && tocOpen) {
+      backdrop.addEventListener("wheel", event => {
+        if (tocOpen.checked) event.preventDefault();
+      }, { passive: false });
+    }
+    if (toc && tocOpen) {
       document.addEventListener("keydown", event => {
         if (event.key === "Escape" && tocOpen.checked) {
           tocOpen.checked = false;
@@ -107,4 +154,4 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   });
 })();`;
 // Keep this digest in sync with the exact script text. The export test verifies it.
-export const NAVIGATION_SCRIPT_HASH = "sha256-4qiJcvBoRJqa3lnx0QZuUwElP1B21xk/X6JtS91POKs=";
+export const NAVIGATION_SCRIPT_HASH = "sha256-RqQhB7jvMUUe0fCN4x03/pY79UfhXjuf3Bjd6YS4N3c=";

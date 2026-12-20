@@ -15,18 +15,42 @@ function reader({
   const input = { valueAsNumber: NaN, value: "", placeholder: "" };
   const form = { dataset: { book: id }, hidden: true, addEventListener: subscribe("form:") };
   const size = { addEventListener: subscribe("size:") };
-  const bar = { getBoundingClientRect: () => ({ height: 80 }) };
+  const barClasses = new Set<string>();
+  const bar = {
+    getBoundingClientRect: () => ({ height: 80 }),
+    classList: {
+      remove: (name: string) => { barClasses.delete(name); },
+      toggle: (name: string, force?: boolean) => {
+        if (force === undefined) barClasses.has(name) ? barClasses.delete(name) : barClasses.add(name);
+        else if (force) barClasses.add(name);
+        else barClasses.delete(name);
+      },
+    },
+  };
   let reads = 0, pageHeight = 900;
   const children = Array.from({ length: 1408 }, (_, i) => ({
     getBoundingClientRect() { reads++; return { top: 150 + i * pageHeight - scrolling.scrollY }; },
   }));
+  const makeLink = (href: string) => {
+    const attrs = new Map<string, string>([["href", href]]);
+    return {
+      getAttribute: (name: string) => attrs.get(name) ?? null,
+      setAttribute: (name: string, value: string) => { attrs.set(name, value); },
+      removeAttribute: (name: string) => { attrs.delete(name); },
+    };
+  };
+  const tocLinks = [makeLink("#p1"), makeLink("#p3"), makeLink("#p3"), makeLink("#p6")];
   const toc = {
     getBoundingClientRect: () => ({ bottom: sidebarToc ? 720 : 140 - scrolling.scrollY }),
+    querySelectorAll: (sel: string) => sel === "a[href^='#p']" ? tocLinks : [],
     addEventListener: subscribe("toc:"),
   };
   let tocFocused = false;
   const tocOpen = { checked: false, focus() { tocFocused = true; } };
-  const nodes = { toc, "toc-open": tocOpen, "reader-tools": bar, "reader-jump": form, "reader-size": size,
+  const tocCollapse = { checked: false, addEventListener: subscribe("collapse:") };
+  const backdrop = { addEventListener: subscribe("backdrop:") };
+  const nodes = { toc, "toc-open": tocOpen, "toc-collapse": tocCollapse, "toc-backdrop": backdrop,
+    "reader-tools": bar, "reader-jump": form, "reader-size": size,
     "reader-page": input, "reader-pages": { children } };
   const queued: Array<() => void> = [];
   runInNewContext(NAVIGATION_SCRIPT, {
@@ -56,9 +80,24 @@ function reader({
     handlers.get("win:resize")?.();
     dispatch("win:pagehide");
   }, resize() { dispatch("size:change"); }, reads: () => reads,
-  tocOpen, tocFocused: () => tocFocused,
-  clickToc(isLink: boolean) {
-    handlers.get("toc:click")!({ target: { closest: (sel: string) => isLink && sel === "a[href]" ? {} : null } });
+  barHidden: () => barClasses.has("is-hidden"),
+  tocLinks,
+  tocOpen, tocCollapse, tocFocused: () => tocFocused,
+  toggleCollapse() { tocCollapse.checked = !tocCollapse.checked; dispatch("collapse:change"); },
+  rawScroll(y: number) { scrolling.scrollY = y; dispatch("win:scroll"); },
+  wheelBackdrop() {
+    let prevented = false;
+    handlers.get("backdrop:wheel")!({ preventDefault() { prevented = true; } });
+    return prevented;
+  },
+  clickToc(href: string | null) {
+    let prevented = false;
+    const link = href ? makeLink(href) : null;
+    handlers.get("toc:click")!({
+      target: { closest: (sel: string) => link && sel === "a[href]" ? link : null },
+      preventDefault() { prevented = true; },
+    });
+    return prevented;
   },
   pressKey(key: string) {
     handlers.get("doc:keydown")!({ key });
@@ -146,17 +185,58 @@ it("keeps tracking and realigning pages when TOC is displayed as a side-by-side 
   expect(a.position()).toBe(150 + 2 * 1200 - 96);
 });
 
-it("closes the TOC drawer on link click and on Escape with focus restoration", () => {
+it("closes the TOC drawer on link click, jumps to the target page, and closes on Escape with focus restoration", () => {
   const a = reader({ sidebarToc: true });
   a.tocOpen.checked = true;
-  a.clickToc(false);
+  expect(a.clickToc(null)).toBe(false);
   expect(a.tocOpen.checked).toBe(true);
-  a.clickToc(true);
+  expect(a.clickToc("#p4")).toBe(true);
   expect(a.tocOpen.checked).toBe(false);
+  expect(a.field.placeholder).toBe("4");
+  expect(a.position()).toBe(150 + 3 * 900 - 96);
   a.tocOpen.checked = true;
   a.pressKey("Enter");
   expect(a.tocOpen.checked).toBe(true);
   a.pressKey("Escape");
   expect(a.tocOpen.checked).toBe(false);
   expect(a.tocFocused()).toBe(true);
+});
+
+it("highlights the active TOC link matching the current reading page", () => {
+  const a = reader({ sidebarToc: true });
+  expect(a.tocLinks[0].getAttribute("aria-current")).toBe("location");
+  a.jump(4);
+  expect(a.tocLinks[0].getAttribute("aria-current")).toBeNull();
+  expect(a.tocLinks[2].getAttribute("aria-current")).toBe("location");
+  a.jump(6);
+  expect(a.tocLinks[2].getAttribute("aria-current")).toBeNull();
+  expect(a.tocLinks[3].getAttribute("aria-current")).toBe("location");
+});
+
+it("blocks backdrop wheel scrolling only while the drawer is open", () => {
+  const a = reader({ sidebarToc: true });
+  expect(a.wheelBackdrop()).toBe(false);
+  a.tocOpen.checked = true;
+  expect(a.wheelBackdrop()).toBe(true);
+});
+
+it("auto-hides the toolbar on scroll down, reveals on scroll up, and stays visible on jump", () => {
+  const a = reader({ sidebarToc: true });
+  expect(a.barHidden()).toBe(false);
+  a.rawScroll(300);
+  expect(a.barHidden()).toBe(true);
+  a.rawScroll(280);
+  expect(a.barHidden()).toBe(false);
+  a.rawScroll(400);
+  expect(a.barHidden()).toBe(true);
+  a.jump(2);
+  expect(a.barHidden()).toBe(false);
+});
+
+it("realigns the current reading page when toggling the wide sidebar collapse control", () => {
+  const a = reader({ sidebarToc: true });
+  a.scrollTo(2000);
+  expect(a.field.placeholder).toBe("3");
+  a.toggleCollapse();
+  expect(a.position()).toBe(150 + 2 * 900 - 96);
 });

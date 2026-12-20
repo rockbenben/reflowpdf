@@ -152,7 +152,9 @@ describe("HTML export", () => {
     expect(html).toContain('<body id="reader-top" class="has-toc"');
     expect(html).toContain('<label class="toc-toggle"><input type="checkbox" id="toc-open">');
     expect(html).not.toContain('id="toc-open" checked');
-    expect(html).toContain('<label class="toc-backdrop" for="toc-open" aria-hidden="true"></label>');
+    expect(html).toContain('<label class="toc-wide-toggle"><input type="checkbox" id="toc-collapse">');
+    expect(html).not.toContain('id="toc-collapse" checked');
+    expect(html).toContain('<label id="toc-backdrop" class="toc-backdrop" for="toc-open" aria-hidden="true"></label>');
     expect(html).toContain('<nav id="toc" aria-label="Contents"><div class="toc-head"><strong>Contents</strong><label class="toc-close" for="toc-open" aria-label="×">×</label></div><ul>');
     expect(html).toContain('<a class="top" href="#reader-top" aria-label="Page 1">↑</a>');
     expect(html.match(/class="reader-group-heading"/g)).toHaveLength(3);
