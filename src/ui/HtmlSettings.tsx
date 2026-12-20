@@ -7,9 +7,10 @@ export const defaultHtml: HtmlOptions = {
   format: "avif", width: 1200, quality: 50, bookmarks: true, zip: false,
 };
 
-export function HtmlSettings({ value, messages: m, onChange }: {
+export function HtmlSettings({ value, messages: m, disabled = false, onChange }: {
   value: HtmlOptions;
   messages: Messages;
+  disabled?: boolean;
   onChange: (opts: HtmlOptions) => void;
 }) {
   const update = (patch: Partial<HtmlOptions>) => onChange({ ...value, ...patch });
@@ -33,7 +34,7 @@ export function HtmlSettings({ value, messages: m, onChange }: {
           <span>{m.htmlQuality}</span>
           <div className="rp-quality" role="group" aria-label={m.htmlQuality}>
             {presets.map(([quality, label]) => (
-              <button key={quality} type="button" aria-pressed={quality === value.quality}
+              <button key={quality} type="button" disabled={disabled} aria-pressed={quality === value.quality}
                 onClick={() => { if (quality !== value.quality) update({ quality }); }}>{label}</button>
             ))}
           </div>

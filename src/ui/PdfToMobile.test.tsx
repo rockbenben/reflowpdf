@@ -104,9 +104,45 @@ describe("PdfToMobile", () => {
     const output = await screen.findByRole("region", { name: zh.resultTitle });
     expect(within(output).getByText(zh.errNotPdf)).toBeTruthy();
     expect(within(output).getByText("2/3")).toBeTruthy();
-    expect(within(output).getAllByRole("button", { name: new RegExp(zh.download) })).toHaveLength(2);
+    const expectedLabel = mode === "auto"
+      ? zh.download
+      : mode === "split"
+        ? zh.splitDownload
+        : formatMessage(zh.htmlDownload, { format: "HTML" });
+    const suffix = mode === "auto" ? "-mobile.pdf" : mode === "split" ? "-split.pdf" : ".html";
+    expect(within(output).getAllByRole("button", { name: new RegExp(expectedLabel) })).toHaveLength(2);
+    expect(within(output).getByRole("button", { name: `${expectedLabel} — one${suffix}` })).toBeTruthy();
+    expect(within(output).getByRole("button", { name: `${expectedLabel} — two${suffix}` })).toBeTruthy();
     expect(mode === "html" ? exportHtml : convert).toHaveBeenCalledTimes(2);
     if (mode === "split") expect(convert.mock.calls[0][1]).toMatchObject({ layout: "split" });
+  });
+
+  it("removes individual files from the batch queue and returns to single-file mode", async () => {
+    render(<PdfToMobile convert={vi.fn()} />);
+    pickBatch();
+    const summary = await screen.findByText(zh.batchHint);
+    fireEvent.click(summary);
+    fireEvent.click(screen.getByRole("button", { name: `${zh.removeFile} broken.pdf` }));
+    expect(screen.getByTestId("active-file-bar").textContent).toContain("2 PDF");
+    fireEvent.click(screen.getByRole("button", { name: `${zh.removeFile} one.pdf` }));
+    expect(screen.getByTestId("active-file-bar").textContent).toContain("two.pdf");
+    expect(screen.queryByText(zh.batchHint)).toBeNull();
+  });
+
+  it("disables HTML quality preset buttons while a batch is running", async () => {
+    let finish!: (blob: Blob) => void;
+    exportHtml.mockReset()
+      .mockImplementationOnce(() => new Promise<Blob>(resolve => { finish = resolve; }))
+      .mockResolvedValue(new Blob(["html"]));
+    render(<PdfToMobile convert={vi.fn()} />);
+    pickBatch();
+    fireEvent.click(screen.getByText(zh.tabHtml));
+    fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
+    const presetBtn = await screen.findByRole("button", { name: zh.htmlSmall }) as HTMLButtonElement;
+    await waitFor(() => expect(presetBtn.disabled).toBe(true));
+    finish(new Blob(["html"]));
+    await screen.findByRole("region", { name: zh.resultTitle });
+    await waitFor(() => expect(presetBtn.disabled).toBe(false));
   });
   it.each(["mobile", "tablet", "split"])("reviews settings before exporting the generated %s PDF and keeps its download", async (mode) => {
     const bytes = new Uint8Array([...PDF, 46, 55, 10]);

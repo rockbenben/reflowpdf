@@ -13,11 +13,17 @@ import {
 } from "antd";
 import {
   CheckCircleFilled,
+  CloseCircleFilled,
+  CloseOutlined,
   DeleteOutlined,
   DownloadOutlined,
+  ExclamationCircleFilled,
   ExportOutlined,
   FileTextOutlined,
   FilePdfOutlined,
+  InfoCircleOutlined,
+  LoadingOutlined,
+  MinusCircleOutlined,
   MobileOutlined,
   TabletOutlined,
   UploadOutlined,
@@ -275,6 +281,17 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     reset();
   }, [reset]);
 
+  const handleRemoveBatchFile = useCallback(
+    (index: number) => {
+      if (batchBusy) return;
+      setFiles((prev) => prev.filter((_, i) => i !== index));
+      if (index === 0) setSplitConfig(reusableSplit);
+      setHtmlSource(null);
+      reset();
+    },
+    [batchBusy, reset],
+  );
+
   const handleFileBarDrop = useCallback(
     (e: DragEvent<HTMLDivElement>) => {
       e.preventDefault();
@@ -415,6 +432,16 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     }
   }, [file, files, isBatch, toolTab, html, effectiveLayout, device, columns, fontScale, trimMargins, splitConfig, splitSkipError, convertFn, t]);
 
+  const archiveBusy = writingArchive || (!canSaveArchiveToDisk && archive === null);
+
+  const downloadLabel = toolTab === "html"
+    ? formatMessage(t("htmlDownload"), { format: htmlFormat })
+    : toolTab === "split"
+      ? t("splitDownload")
+      : device === "tablet"
+        ? t("downloadTablet")
+        : t("download");
+
   // Only report progress the selected engine has actually emitted.
   const statusLine = pageProgress
     ? t("converting")
@@ -459,69 +486,100 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
               </div>
             </Upload.Dragger>
           ) : (
-            <div
-              className={`rp-file-bar${dragOverBar ? " is-drag-over" : ""}`}
-              data-testid="active-file-bar"
-              onDragOver={(e) => {
-                e.preventDefault();
-                if (!batchBusy) setDragOverBar(true);
-              }}
-              onDragLeave={() => setDragOverBar(false)}
-              onDrop={handleFileBarDrop}
-            >
-              <div className="rp-file-meta">
-                <span className="rp-file-icon" aria-hidden="true">
-                  <FilePdfOutlined />
-                </span>
-                <span className="rp-file-name" dir="ltr" title={file.name}>
-                  {isBatch ? `${files.length} PDF` : file.name}
-                </span>
-                <span className="rp-file-size" dir="ltr">
-                  {fmtFileSize(isBatch ? files.reduce((bytes, f) => bytes + f.size, 0) : file.size)}
-                </span>
-              </div>
-              <div className="rp-file-actions">
-                {htmlSource && (
-                  <Button size="small" icon={<DownloadOutlined />}
-                    aria-label={formatMessage(t("htmlDownload"), { format: "PDF" })}
-                    onClick={() => saveAs(htmlSource, htmlSource.name)}>
-                    PDF
+            <div className={`rp-file-group${isBatch ? " is-batch" : ""}`}>
+              <div
+                className={`rp-file-bar${dragOverBar ? " is-drag-over" : ""}`}
+                data-testid="active-file-bar"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (!batchBusy) setDragOverBar(true);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOverBar(false);
+                }}
+                onDrop={handleFileBarDrop}
+              >
+                <div className="rp-file-meta">
+                  <span className="rp-file-icon" aria-hidden="true">
+                    <FilePdfOutlined />
+                  </span>
+                  <span
+                    className="rp-file-name"
+                    dir="ltr"
+                    title={isBatch ? files.map((f) => f.name).join("\n") : file.name}
+                  >
+                    {isBatch ? `${files.length} PDF` : file.name}
+                  </span>
+                  <span className="rp-file-size" dir="ltr">
+                    {fmtFileSize(isBatch ? files.reduce((bytes, f) => bytes + f.size, 0) : file.size)}
+                  </span>
+                </div>
+                <div className="rp-file-actions">
+                  {htmlSource && (
+                    <Button size="small" icon={<DownloadOutlined />}
+                      aria-label={formatMessage(t("htmlDownload"), { format: "PDF" })}
+                      onClick={() => saveAs(htmlSource, htmlSource.name)}>
+                      PDF
+                    </Button>
+                  )}
+                  <Upload
+                    accept="application/pdf,.pdf"
+                    multiple
+                    disabled={batchBusy}
+                    showUploadList={false}
+                    beforeUpload={(f, picked) => f === picked[0] ? handlePickFiles(picked) : false}
+                  >
+                    <Button size="small" icon={<SwapOutlined />}>
+                      {t(isBatch ? "batchReplace" : "replaceFile")}
+                    </Button>
+                  </Upload>
+                  <Button
+                    size="small"
+                    type="text"
+                    danger
+                    icon={<DeleteOutlined />}
+                    disabled={batchBusy}
+                    onClick={handleRemoveFile}
+                  >
+                    {t(isBatch ? "batchRemove" : "removeFile")}
                   </Button>
-                )}
-                <Upload
-                  accept="application/pdf,.pdf"
-                  multiple
-                  disabled={batchBusy}
-                  showUploadList={false}
-                  beforeUpload={(f, picked) => f === picked[0] ? handlePickFiles(picked) : false}
-                >
-                  <Button size="small" icon={<SwapOutlined />}>
-                    {t(isBatch ? "batchReplace" : "replaceFile")}
-                  </Button>
-                </Upload>
-                <Button
-                  size="small"
-                  type="text"
-                  danger
-                  icon={<DeleteOutlined />}
-                  disabled={batchBusy}
-                  onClick={handleRemoveFile}
-                >
-                  {t(isBatch ? "batchRemove" : "removeFile")}
-                </Button>
+                </div>
               </div>
+              {isBatch && (
+                <details className="rp-batch-files">
+                  <summary className="rp-batch-summary">
+                    <span className="rp-batch-summary-text">{t("batchHint")}</span>
+                    <span className="rp-batch-summary-count" dir="ltr">{files.length}</span>
+                  </summary>
+                  <ol className="rp-batch-queue">
+                    {files.map((item, index) => (
+                      <li key={index} className="rp-batch-queue-item">
+                        <span className="rp-batch-queue-index" dir="ltr" aria-hidden="true">{index + 1}</span>
+                        <bdi className="rp-batch-queue-name" title={item.name}>{item.name}</bdi>
+                        <span className="rp-batch-queue-size" dir="ltr">{fmtFileSize(item.size)}</span>
+                        <Button
+                          size="small"
+                          type="text"
+                          danger
+                          className="rp-batch-queue-remove"
+                          icon={<CloseOutlined />}
+                          disabled={batchBusy}
+                          aria-label={`${t("removeFile")} ${item.name}`}
+                          onClick={() => handleRemoveBatchFile(index)}
+                        />
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
             </div>
           )}
         </div>
 
-        {isBatch && <details className="rp-batch-files">
-          <summary>{t("batchHint")}</summary>
-          <ol>{files.map((item, index) => <li key={index}><bdi>{item.name}</bdi></li>)}</ol>
-        </details>}
-
         <ConfigProvider componentDisabled={batchBusy}>
         <Tabs
           className="rp-mode-tabs"
+          data-batch-busy={batchBusy || undefined}
           destroyOnHidden
           activeKey={toolTab}
           onChange={(k) => changeSetting(() => {
@@ -650,7 +708,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                   <span className="rp-tab-sub">AVIF · WebP · JPEG</span>
                 </span>
               ),
-              children: <HtmlSettings value={html} messages={messages}
+              children: <HtmlSettings value={html} messages={messages} disabled={batchBusy}
                 onChange={(next) => changeSetting(() => setHtml(next))} />,
             },
           ]}
@@ -682,10 +740,14 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           {phase === "busy" && (
             <div className="rp-busy-card">
               <div className="rp-busy-row">
+                <span className="rp-busy-spinner" aria-hidden="true">
+                  <LoadingOutlined spin />
+                </span>
                 <div className="rp-busy-status" data-testid="status-line" role="status">
                   {isBatch && (
                     <div className="rp-busy-file">
-                      <bdi>{batchIndex + 1}/{files.length}</bdi> · <bdi>{files[batchIndex]?.name}</bdi>
+                      <bdi className="rp-busy-step">{batchIndex + 1}/{files.length}</bdi>
+                      <bdi className="rp-busy-filename">{files[batchIndex]?.name}</bdi>
                     </div>
                   )}
                   <div className={isBatch ? "rp-busy-detail" : undefined}>
@@ -714,30 +776,88 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
         {phase === "done" && batch && (
           <section className="rp-result-card rp-batch-results" aria-label={t("resultTitle")}>
             <div className="rp-result-head">
-              <div role="status"><strong>{t("resultTitle")}</strong> · <bdi>{completed.length}/{batch.length}</bdi></div>
-              {completed.length > 1 && (canSaveArchiveToDisk || archive instanceof Blob) && (
-                <Button type="primary" disabled={writingArchive} icon={<DownloadOutlined />} onClick={() => void downloadArchive()}>
+              <div className="rp-result-info" role="status">
+                {completed.length === batch.length ? (
+                  <CheckCircleFilled className="rp-result-check" aria-hidden="true" />
+                ) : completed.length === 0 ? (
+                  <CloseCircleFilled className="rp-result-error" aria-hidden="true" />
+                ) : (
+                  <ExclamationCircleFilled className="rp-result-warn" aria-hidden="true" />
+                )}
+                <div className="rp-batch-head-text">
+                  <span className="rp-result-title">{t("resultTitle")}</span>
+                  <bdi className={`rp-batch-count ${completed.length === batch.length ? "is-ok" : completed.length === 0 ? "is-err" : "is-partial"}`}>
+                    {completed.length}/{batch.length}
+                  </bdi>
+                </div>
+              </div>
+              {completed.length > 1 && archive !== "error" && (
+                <Button
+                  type="primary"
+                  loading={archiveBusy}
+                  disabled={archiveBusy}
+                  icon={<FileZipOutlined />}
+                  onClick={() => void downloadArchive()}
+                >
                   {formatMessage(t("htmlDownload"), { format: "ZIP" })}
                 </Button>
               )}
             </div>
-            {completed.length > 1 && (archive === "error" || writingArchive ||
-              (!canSaveArchiveToDisk && archive === null)) && <p className="rp-note" role="status">
-              {archive === "error" ? t("batchArchiveError") : t("batchPreparing")}
-            </p>}
-            <ul>
-              {batch.map((item, index) => <li key={index}>
-                <span>
-                  <bdi title={item.file.name}>{item.file.name}</bdi>
-                  {item.status === "done" && item.value.noTextLayerFallback && (
-                    <span className="rp-note"><br />{t("noticeNoTextLayer")}</span>
+            {completed.length > 1 && (archive === "error" || archiveBusy) && (
+              <p className={`rp-batch-archive-note${archive === "error" ? " is-error" : ""}`} role="status">
+                {archive === "error" && <ExclamationCircleFilled aria-hidden="true" />}
+                <span>{archive === "error" ? t("batchArchiveError") : t("batchPreparing")}</span>
+              </p>
+            )}
+            <ul className="rp-batch-list" role="list">
+              {batch.map((item, index) => (
+                <li key={index} className="rp-batch-row" data-status={item.status}>
+                  <span className="rp-batch-row-icon" aria-hidden="true">
+                    {item.status === "done" ? (
+                      <CheckCircleFilled />
+                    ) : item.status === "error" ? (
+                      <CloseCircleFilled />
+                    ) : (
+                      <MinusCircleOutlined />
+                    )}
+                  </span>
+                  <div className="rp-batch-row-main">
+                    <div className="rp-batch-row-title">
+                      <bdi className="rp-batch-row-name" title={item.file.name}>{item.file.name}</bdi>
+                      {item.status === "done" && (
+                        <span className="rp-batch-row-meta" dir="ltr">
+                          {fmtFileSize(item.value.blob.size)}
+                          {toolTab === "html" && item.file.size > 0 && ` (${formatDelta(item.file.size, item.value.blob.size)})`}
+                          {item.value.pages ? ` · ${t("htmlPages")} ${item.value.pages}` : ""}
+                        </span>
+                      )}
+                    </div>
+                    {item.status === "done" && item.value.noTextLayerFallback && (
+                      <span className="rp-batch-row-fallback">
+                        <InfoCircleOutlined aria-hidden="true" />
+                        <span>{t("noticeNoTextLayer")}</span>
+                      </span>
+                    )}
+                    {item.status !== "done" && (
+                      <span className={`rp-batch-row-msg is-${item.status}`}>
+                        {item.status === "skipped" ? t("batchSkipped") : t(item.error)}
+                      </span>
+                    )}
+                  </div>
+                  {item.status === "done" && (
+                    <Button
+                      size="small"
+                      className="rp-batch-row-dl"
+                      icon={<DownloadOutlined />}
+                      title={item.value.name}
+                      aria-label={`${downloadLabel} — ${item.value.name}`}
+                      onClick={() => saveAs(item.value.blob, item.value.name)}
+                    >
+                      {downloadLabel}
+                    </Button>
                   )}
-                </span>
-                {item.status === "done" ? (
-                  <Button size="small" icon={<DownloadOutlined />} title={item.value.name}
-                    onClick={() => saveAs(item.value.blob, item.value.name)}>{t("download")}</Button>
-                ) : <span>{item.status === "skipped" ? t("batchSkipped") : t(item.error)}</span>}
-              </li>)}
+                </li>
+              ))}
             </ul>
           </section>
         )}
@@ -790,14 +910,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                     icon={<DownloadOutlined />}
                     onClick={() => saveAs(result.url, result.name)}
                   >
-                    {toolTab === "html"
-                      ? formatMessage(t("htmlDownload"), { format: htmlFormat })
-                      : toolTab === "split"
-                      ? t("splitDownload")
-                      : device === "tablet"
-                        ? t("downloadTablet")
-                        : t("download")}{" "}
-                    ({fmtFileSize(result.blob.size)})
+                    {downloadLabel} ({fmtFileSize(result.blob.size)})
                   </Button>
                 </div>
               </div>
