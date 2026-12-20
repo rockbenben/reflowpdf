@@ -71,7 +71,11 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
       jump(next);
       input.value = "";
     });
-    size.addEventListener("change", () => jump(page));
+    size.addEventListener("change", () => {
+      const toc = document.getElementById("toc");
+      if (toc && toc.getBoundingClientRect().bottom > top()) return;
+      jump(page);
+    });
     window.addEventListener("scroll", () => {
       if (timer !== undefined) return;
       timer = setTimeout(() => { timer = undefined; track(); }, 120);
@@ -83,4 +87,4 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   });
 })();`;
 // Keep this digest in sync with the exact script text. The export test verifies it.
-export const NAVIGATION_SCRIPT_HASH = "sha256-X050c5yhC5m15UDza5Dhzk7j0wBbPdc7ioY6Jp3mDkc=";
+export const NAVIGATION_SCRIPT_HASH = "sha256-lPpF9GfC+aIZbeF2zgZ9IAaMjAFc0pXXvbhAOM+xoGk=";

@@ -56,7 +56,7 @@ export interface PdfToMobileProps {
 
 type Phase = "idle" | "busy" | "done" | "error";
 type ConversionError = "errEncrypted" | "errGeneric" | "errNoFile" | "errTooLarge" | "errNotPdf" | "errEngine";
-type Output = { blob: Blob; name: string; pages?: number };
+type Output = { blob: Blob; name: string; pages?: number; noTextLayerFallback: boolean };
 class InputError extends Error {
   constructor(readonly code: ConversionError) { super(code); }
 }
@@ -351,6 +351,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       const input = new Uint8Array(await source.arrayBuffer());
       ac.signal.throwIfAborted();
       let pages: number | undefined;
+      let noTextLayerFallback = false;
       const opts: ConvertOptions = {
         layout: effectiveLayout, device, columns, fontScale, trimMargins,
         ...(toolTab === "split" ? { split } : {}),
@@ -360,7 +361,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           if (live() && total > 0 && page > 0) setPageProgress({ page: Math.min(page, total), total });
         },
         onNotice: (code) => {
-          if (!isBatch && live() && code === "noTextLayerFallback") setNotice(t("noticeNoTextLayer"));
+          if (live() && code === "noTextLayerFallback") {
+            noTextLayerFallback = true;
+            if (!isBatch) setNotice(t("noticeNoTextLayer"));
+          }
         },
       };
       const base = source.name.replace(/\.pdf$/i, "");
@@ -377,7 +381,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
         : new Blob([await convertFn(input, opts) as BlobPart], { type: "application/pdf" });
       ac.signal.throwIfAborted();
       const name = isBatch ? uniqueBatchName((base || "PDF") + suffix, used) : base + suffix;
-      return { name, pages, blob };
+      return { name, pages, blob, noTextLayerFallback };
     };
 
     try {
@@ -723,7 +727,12 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
             </p>}
             <ul>
               {batch.map((item, index) => <li key={index}>
-                <bdi title={item.file.name}>{item.file.name}</bdi>
+                <span>
+                  <bdi title={item.file.name}>{item.file.name}</bdi>
+                  {item.status === "done" && item.value.noTextLayerFallback && (
+                    <span className="rp-note"><br />{t("noticeNoTextLayer")}</span>
+                  )}
+                </span>
                 {item.status === "done" ? (
                   <Button size="small" icon={<DownloadOutlined />} title={item.value.name}
                     onClick={() => saveAs(item.value.blob, item.value.name)}>{t("download")}</Button>

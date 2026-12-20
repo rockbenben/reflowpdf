@@ -76,6 +76,22 @@ function pickBatch() {
 }
 
 describe("PdfToMobile", () => {
+  it("keeps the no-text fallback notice on the affected batch row only", async () => {
+    const convert = vi.fn(async (_input: Uint8Array, _opts: ConvertOptions) => PDF)
+      .mockImplementationOnce(async (_input, opts) => {
+        opts.onNotice?.("noTextLayerFallback");
+        return PDF;
+      });
+    render(<PdfToMobile convert={convert} />);
+    pickBatch();
+    fireEvent.click(screen.getByText(zh.layoutReflow));
+    fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
+    const output = await screen.findByRole("region", { name: zh.resultTitle });
+    const row = within(output).getByText("one.pdf").closest("li")!;
+    expect(screen.getByText(zh.noticeNoTextLayer).closest("li")).toBe(row);
+    expect(within(row).getByRole("button")).toBeTruthy();
+  });
+
   it.each(["auto", "split", "html"])("runs a mixed batch in %s and keeps both valid results", async mode => {
     const bytes = new Uint8Array([...PDF, 46, 55]);
     const convert = vi.fn().mockResolvedValue(bytes);

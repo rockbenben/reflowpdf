@@ -20,7 +20,8 @@ function reader({
   const children = Array.from({ length: 1408 }, (_, i) => ({
     getBoundingClientRect() { reads++; return { top: 150 + i * 900 - scrolling.scrollY }; },
   }));
-  const nodes = { "reader-tools": bar, "reader-jump": form, "reader-size": size,
+  const toc = { getBoundingClientRect: () => ({ bottom: 140 - scrolling.scrollY }) };
+  const nodes = { toc, "reader-tools": bar, "reader-jump": form, "reader-size": size,
     "reader-page": input, "reader-pages": { children } };
   const queued: Array<() => void> = [];
   runInNewContext(NAVIGATION_SCRIPT, {
@@ -39,13 +40,23 @@ function reader({
   });
   const dispatch = (event: string) => handlers.get(event)!();
   dispatch("doc:DOMContentLoaded");
-  return { field: input, form, jump(n: number) {
+  return { field: input, form, position: () => scrolling.scrollY, jump(n: number) {
     input.valueAsNumber = n; dispatch("form:submit");
   }, scrollTo(y: number) {
     scrolling.scrollY = y; dispatch("win:scroll"); dispatch("win:scroll"); queued.shift()!();
     expect(queued).toHaveLength(0);
   }, resize() { dispatch("size:change"); }, reads: () => reads };
 }
+
+it("preserves the outline position on resize and still realigns a reading page", () => {
+  const a = reader();
+  a.scrollTo(25);
+  a.resize();
+  expect(a.position()).toBe(25);
+  a.scrollTo(1050);
+  a.resize();
+  expect(a.position()).toBe(1050 - 96);
+});
 
 it("tracks the current page without scanning all 1408 pages, and restores only the same export", () => {
   const saved = new Map<string, string>();
