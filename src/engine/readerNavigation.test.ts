@@ -9,16 +9,16 @@ function reader({
   const event = { preventDefault() {} };
   const subscribe = (scope: string) => (name: string, fn: (ev: typeof event) => void) =>
     handlers.set(scope + name, () => fn(event));
-  const scrolling = { scrollY: 0, addEventListener: subscribe("win:"), scrollTo: (_x: number, y: number) => {
+  const scrolling = { scrollY: 0, innerWidth: 480, addEventListener: subscribe("win:"), scrollTo: (_x: number, y: number) => {
     scrolling.scrollY = Math.max(0, y);
   } };
   const input = { valueAsNumber: NaN, value: "", placeholder: "" };
   const form = { dataset: { book: id }, hidden: true, addEventListener: subscribe("form:") };
   const size = { addEventListener: subscribe("size:") };
   const bar = { getBoundingClientRect: () => ({ height: 80 }) };
-  let reads = 0;
+  let reads = 0, pageHeight = 900;
   const children = Array.from({ length: 1408 }, (_, i) => ({
-    getBoundingClientRect() { reads++; return { top: 150 + i * 900 - scrolling.scrollY }; },
+    getBoundingClientRect() { reads++; return { top: 150 + i * pageHeight - scrolling.scrollY }; },
   }));
   const toc = { getBoundingClientRect: () => ({ bottom: 140 - scrolling.scrollY }) };
   const nodes = { toc, "reader-tools": bar, "reader-jump": form, "reader-size": size,
@@ -45,8 +45,40 @@ function reader({
   }, scrollTo(y: number) {
     scrolling.scrollY = y; dispatch("win:scroll"); dispatch("win:scroll"); queued.shift()!();
     expect(queued).toHaveLength(0);
+  }, viewport(width: number, heightPerPage: number) {
+    scrolling.innerWidth = width;
+    pageHeight = heightPerPage;
+    handlers.get("win:resize")?.();
+    dispatch("win:pagehide");
   }, resize() { dispatch("size:change"); }, reads: () => reads };
 }
+
+it("keeps the reading page through width changes without snapping on height-only resize", () => {
+  const saved = new Map<string, string>();
+  const a = reader({ saved });
+  a.scrollTo(2000);
+  expect(a.field.placeholder).toBe("3");
+  a.viewport(480, 900);
+  expect(a.position()).toBe(2000);
+  a.viewport(820, 1500);
+  expect(a.position()).toBe(150 + 2 * 1500 - 96);
+  expect(reader({ saved }).field.placeholder).toBe("3");
+  a.viewport(480, 900);
+  expect(a.position()).toBe(150 + 2 * 900 - 96);
+});
+
+it("keeps the last page while browsing the outline but saves a real return to page one", () => {
+  const saved = new Map<string, string>();
+  const a = reader({ saved });
+  a.jump(3);
+  a.scrollTo(25);
+  a.viewport(820, 1500);
+  expect(a.position()).toBe(25);
+  expect(a.field.placeholder).toBe("3");
+  expect(reader({ saved }).field.placeholder).toBe("3");
+  a.scrollTo(150);
+  expect(reader({ saved }).field.placeholder).toBe("1");
+});
 
 it("preserves the outline position on resize and still realigns a reading page", () => {
   const a = reader();

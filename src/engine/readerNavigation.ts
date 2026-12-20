@@ -5,10 +5,12 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   const size = document.getElementById("reader-size");
   const input = document.getElementById("reader-page");
   const pages = document.getElementById("reader-pages").children;
+  const toc = document.getElementById("toc");
   // The export ID distinguishes replacements at the same path; the path distinguishes copies.
   // Do not include URL fragments: a bookmark still belongs to the same file.
   const key = "reflowpdf-reader-page:" + form.dataset.book + ":" + location.protocol + "//" + location.host + location.pathname;
   const top = () => bar.getBoundingClientRect().height + 16;
+  const inOutline = () => toc && toc.getBoundingClientRect().bottom > top();
   let page = 0, saved = 0, timer, directed;
   const numbered = value => Number.isInteger(value) && value >= 1 && value <= pages.length;
   function current() {
@@ -32,7 +34,7 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
     try { localStorage.setItem(key, String(page)); } catch {}
   }
   function track() {
-    if (!pages.length) return;
+    if (!pages.length || inOutline()) return;
     if (window.scrollY !== directed) {
       directed = undefined;
       mark(current());
@@ -71,10 +73,16 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
       jump(next);
       input.value = "";
     });
-    size.addEventListener("change", () => {
-      const toc = document.getElementById("toc");
-      if (toc && toc.getBoundingClientRect().bottom > top()) return;
-      jump(page);
+    const realign = () => {
+      if (!inOutline()) jump(page);
+    };
+    size.addEventListener("change", realign);
+    // Mobile browser controls can change the viewport height while scrolling.
+    let width = window.innerWidth;
+    window.addEventListener("resize", () => {
+      if (width === window.innerWidth) return;
+      width = window.innerWidth;
+      realign();
     });
     window.addEventListener("scroll", () => {
       if (timer !== undefined) return;
@@ -87,4 +95,4 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   });
 })();`;
 // Keep this digest in sync with the exact script text. The export test verifies it.
-export const NAVIGATION_SCRIPT_HASH = "sha256-lPpF9GfC+aIZbeF2zgZ9IAaMjAFc0pXXvbhAOM+xoGk=";
+export const NAVIGATION_SCRIPT_HASH = "sha256-Qh7a5DtfNoRJtByIYCt3TDC1n+g7YS/UUMKWjmfTNBQ=";
