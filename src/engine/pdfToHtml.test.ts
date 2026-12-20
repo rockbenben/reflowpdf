@@ -67,7 +67,7 @@ describe("HTML export", () => {
       const blob = writer.finish();
       const files = zip ? unzipSync(new Uint8Array(await blob.arrayBuffer())) : null;
       const markup = files ? strFromU8(files["index.html"]) : await blob.text();
-      expect(markup).toContain('<legend>&lt;img onerror=&quot;bad()&quot;&gt;</legend>');
+      expect(markup).toContain('<legend class="reader-group-heading">&lt;img onerror=&quot;bad()&quot;&gt;</legend>');
       const modes = [...markup.matchAll(/<input type="radio" name="display-mode" value="([^"]+)"(?: checked)?>/g)].map(([, value]) => value);
       expect(modes).toEqual(["original", "dark", "gray"]);
       expect(markup.match(/<input[^>]+ checked>/g)).toEqual(['<input type="radio" name="display-mode" value="original" checked>']);
@@ -130,6 +130,10 @@ describe("HTML export", () => {
     expect(html).toContain('min="1" max="1408"');
     expect(html).toContain('name="reader-size" value="fit" checked');
     expect(html).toContain('name="reader-size" value="actual"');
+    expect(html.match(/class="reader-group-heading"/g)).toHaveLength(3);
+    expect(html).toContain('<legend class="reader-group-heading">Display</legend>');
+    expect(html).toContain('<legend class="reader-group-heading">Page size</legend>');
+    expect(html).toContain('<label class="reader-group-heading" for="reader-page">Page</label>');
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
     expect(scripts).toHaveLength(2);
     expect(scripts[1].index).toBeGreaterThan(html.indexOf("</main>"));
