@@ -49,7 +49,25 @@ function dataUrl(blob: Blob): Promise<string> {
   });
 }
 
-export function htmlWriter(opts: HtmlOptions, title: string, toc: string, tocLabel: string) {
+export interface ReaderDisplayLabels {
+  label: string;
+  original: string;
+  dark: string;
+  grayscale: string;
+}
+
+const defaultDisplayLabels: ReaderDisplayLabels = {
+  label: "Display", original: "Original", dark: "Dark", grayscale: "Dark grayscale",
+};
+
+// The offline reader needs no script for switching modes. Only this fixed, CSP-pinned
+// script may run, to remember the choice where local-file storage is available.
+const DISPLAY_SCRIPT = "(()=>{const mode=document.getElementById('display-mode'),key='reflowpdf-reader-display';try{const saved=localStorage.getItem(key);if(saved&&Array.from(mode.options).some(option=>option.value===saved))mode.value=saved}catch{}mode.addEventListener('change',()=>{try{localStorage.setItem(key,mode.value)}catch{}})})();";
+const DISPLAY_SCRIPT_HASH = "sha256-qgGPgG6tS7dcHfHpyyALBMkZ+V7t6lBJos7k0Gggdsk=";
+
+export function htmlWriter(
+  opts: HtmlOptions, title: string, toc: string, tocLabel: string, display = defaultDisplayLabels,
+) {
   const parts: BlobPart[] = [];
   const zip = opts.zip ? new Zip((error, chunk) => {
     if (error) throw error;
@@ -63,17 +81,29 @@ export function htmlWriter(opts: HtmlOptions, title: string, toc: string, tocLab
   const html: BlobPart[] = zip ? [] : parts;
   html.push(`<!doctype html><html dir="auto"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src '${DISPLAY_SCRIPT_HASH}'">
 <title>${escapeHtml(title)}</title><style>
-body{margin:0 auto;max-width:${opts.width}px;background:#e8ebee;color:#192838;font:16px/1.6 system-ui,sans-serif}
+html{background:var(--reader-bg,#e8ebee)}
+body{margin:0 auto;max-width:${opts.width}px;background:var(--reader-bg,#e8ebee);color:var(--reader-text,#192838);font:16px/1.6 system-ui,sans-serif}
 img{display:block;width:100%;height:auto;margin:0 auto 10px;background:white}
-nav{padding:1rem;background:white;margin-bottom:10px;overflow-wrap:anywhere}
-ul{padding-inline-start:1.3rem}a{color:#155a90}li{margin:.35rem 0}
+nav{padding:1rem;background:var(--reader-surface,white);margin-bottom:10px;overflow-wrap:anywhere}
+ul{padding-inline-start:1.3rem}a{color:var(--reader-link,#155a90)}li{margin:.35rem 0}
 nav a{display:flex;justify-content:space-between;align-items:baseline;gap:1em}
 nav span{font-variant-numeric:tabular-nums}
 .top{position:fixed;bottom:1rem;inset-inline-end:1rem;background:#19334b;color:white;border-radius:50%;text-align:center;width:44px;line-height:44px;text-decoration:none}
-@media print{body{background:white}nav,.top{display:none}img{margin:0;break-after:page}}
-</style></head><body>`);
+.display{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:flex-end;gap:.5rem;flex-wrap:wrap;padding:.5rem 1rem;background:var(--reader-surface,white);margin-bottom:10px}
+.display select{min-height:44px;max-width:100%;font:inherit;color:inherit;background:var(--reader-surface,white);border:1px solid var(--reader-border,#617588);border-radius:.35rem;padding-inline:.5rem}
+@media screen{
+  img,nav{scroll-margin-top:4.5rem}
+  html:has(#display-mode option:is([value=dark],[value=gray]):checked){color-scheme:dark;--reader-bg:#191b1d;--reader-surface:#24272a;--reader-text:#eceff1;--reader-link:#9ad0ff;--reader-border:#929a9f}
+  html:has(#display-mode option[value=dark]:checked) body>img{filter:invert(.9) hue-rotate(180deg)}
+  html:has(#display-mode option[value=gray]:checked) body>img{filter:grayscale(1) invert(.9)}
+}
+@media print{html,body{background:white}nav,.top,.display{display:none}img{margin:0;break-after:page}}
+</style></head><body>
+<div class="display"><label for="display-mode">${escapeHtml(display.label)}</label><select id="display-mode">
+<option value="original">${escapeHtml(display.original)}</option><option value="dark">${escapeHtml(display.dark)}</option><option value="gray">${escapeHtml(display.grayscale)}</option>
+</select></div><script>${DISPLAY_SCRIPT}</script>`);
   if (toc) html.push(`<nav id="toc"><strong>${escapeHtml(tocLabel)}</strong>${toc}</nav>
 <a class="top" href="#toc" aria-label="${escapeHtml(tocLabel)}">↑</a>`);
   return {
@@ -99,6 +129,7 @@ nav span{font-variant-numeric:tabular-nums}
 export async function pdfToHtml(
   input: Uint8Array, opts: HtmlOptions, title: string, tocLabel: string,
   signal: AbortSignal, progress: (page: number, total: number) => void,
+  display?: ReaderDisplayLabels,
 ) {
   const [pdfjs, pdfjsWorker] = await Promise.all([
     import("pdfjs-dist/legacy/build/pdf.mjs"),
@@ -133,7 +164,7 @@ export async function pdfToHtml(
   try {
     const pdf = await task.promise;
     const toc = opts.bookmarks ? await outlineHtml(pdf) : "";
-    const writer = htmlWriter(opts, title, toc, tocLabel);
+    const writer = htmlWriter(opts, title, toc, tocLabel, display);
     let written = 0;
     async function flush() {
       signal.throwIfAborted();

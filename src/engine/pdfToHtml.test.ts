@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { runInNewContext } from "node:vm";
+import { describe, expect, it, vi } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument, PDFName, PDFString } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -43,5 +45,67 @@ describe("HTML export", () => {
     expect(html).not.toContain("<nav");
     expect(html).toContain('id="p2" width="800" height="600"');
     expect(html).toContain('src="images/2.webp"');
+  });
+
+  it.each([false, true])("exports safe display controls without changing image bytes (zip=%s)", async zip => {
+    // The inline writer normally runs in a browser; use a FileReader for Node's Blob.
+    const reader = class {
+      result = "";
+      onload: () => void = () => {};
+      readAsDataURL(blob: Blob) {
+        void blob.arrayBuffer().then(bytes => {
+          this.result = "data:" + blob.type + ";base64," + Buffer.from(bytes).toString("base64");
+          this.onload();
+        });
+      }
+    };
+    vi.stubGlobal("FileReader", reader);
+    try {
+      const writer = htmlWriter({ zip, bookmarks: false, format: "jpeg", width: 800, quality: 50 },
+        "Sample", "", "Contents", { label: '<img onerror="bad()">', original: "Original", dark: "Dark", grayscale: "Gray" });
+      await writer.page(1, 600, new Uint8Array([12, 34, 56]).buffer);
+      const blob = writer.finish();
+      const files = zip ? unzipSync(new Uint8Array(await blob.arrayBuffer())) : null;
+      const markup = files ? strFromU8(files["index.html"]) : await blob.text();
+      expect(markup).toContain('<label for="display-mode">&lt;img onerror=&quot;bad()&quot;&gt;</label>');
+      const modes = [...markup.matchAll(/<option value="([^"]+)">/g)].map(([, value]) => value);
+      expect(modes).toEqual(["original", "dark", "gray"]);
+      expect(markup.match(/<img /g)).toHaveLength(1);
+      if (files) {
+        expect(markup).toContain('src="images/1.jpeg"');
+        expect([...files["images/1.jpeg"]]).toEqual([12, 34, 56]);
+      } else {
+        expect(markup).toContain('src="data:image/jpeg;base64,DCI4"');
+      }
+      const scripts = [...markup.matchAll(/<script>([^<]*)<\/script>/g)];
+      expect(scripts).toHaveLength(1);
+      const script = scripts[0][1];
+      const hash = createHash("sha256").update(script).digest("base64");
+      expect(markup).toContain("default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src 'sha256-" + hash + "'");
+
+      let onChange: () => void = () => {};
+      const select = {
+        value: modes[0], options: modes.map(value => ({ value })),
+        addEventListener: (_event: string, callback: () => void) => { onChange = callback; },
+      };
+      const document = { getElementById: (id: string) => id === "display-mode" ? select : null };
+      const unavailable = () => { throw new Error("No local storage"); };
+      expect(() => runInNewContext(script, { document, get localStorage() { return unavailable(); } })).not.toThrow();
+      expect(select.value).toBe("original");
+      expect(onChange).not.toThrow();
+
+      const storage = new Map([["reflowpdf-reader-display", "invalid"]]);
+      const localStorage = { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) };
+      runInNewContext(script, { document, localStorage });
+      expect(select.value).toBe("original");
+      select.value = "gray";
+      onChange();
+      expect(storage.get("reflowpdf-reader-display")).toBe("gray");
+      select.value = "original";
+      runInNewContext(script, { document, localStorage });
+      expect(select.value).toBe("gray");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
