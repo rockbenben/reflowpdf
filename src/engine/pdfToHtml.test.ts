@@ -67,9 +67,10 @@ describe("HTML export", () => {
       const blob = writer.finish();
       const files = zip ? unzipSync(new Uint8Array(await blob.arrayBuffer())) : null;
       const markup = files ? strFromU8(files["index.html"]) : await blob.text();
-      expect(markup).toContain('<label for="display-mode">&lt;img onerror=&quot;bad()&quot;&gt;</label>');
-      const modes = [...markup.matchAll(/<option value="([^"]+)">/g)].map(([, value]) => value);
+      expect(markup).toContain('<legend>&lt;img onerror=&quot;bad()&quot;&gt;</legend>');
+      const modes = [...markup.matchAll(/<input type="radio" name="display-mode" value="([^"]+)"(?: checked)?>/g)].map(([, value]) => value);
       expect(modes).toEqual(["original", "dark", "gray"]);
+      expect(markup.match(/<input[^>]+ checked>/g)).toEqual(['<input type="radio" name="display-mode" value="original" checked>']);
       expect(markup.match(/<img /g)).toHaveLength(1);
       if (files) {
         expect(markup).toContain('src="images/1.jpeg"');
@@ -83,27 +84,37 @@ describe("HTML export", () => {
       const hash = createHash("sha256").update(script).digest("base64");
       expect(markup).toContain("default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src 'sha256-" + hash + "'");
 
-      let onChange: () => void = () => {};
-      const select = {
-        value: modes[0], options: modes.map(value => ({ value })),
-        addEventListener: (_event: string, callback: () => void) => { onChange = callback; },
+      let onChange: (event: { target: unknown }) => void = () => {};
+      // Native radios enforce a single checked value; model only that behavior here.
+      let selected = modes[0];
+      const radios = modes.map(value => ({
+        value, get checked() { return selected === value; },
+        set checked(checked: boolean) { if (checked) selected = value; },
+      }));
+      const group = {
+        querySelectorAll: () => radios,
+        addEventListener: (_event: string, callback: typeof onChange) => { onChange = callback; },
       };
-      const document = { getElementById: (id: string) => id === "display-mode" ? select : null };
+      const document = { getElementById: (id: string) => id === "display-mode" ? group : null };
       const unavailable = () => { throw new Error("No local storage"); };
       expect(() => runInNewContext(script, { document, get localStorage() { return unavailable(); } })).not.toThrow();
-      expect(select.value).toBe("original");
-      expect(onChange).not.toThrow();
+      expect(selected).toBe("original");
+      radios[1].checked = true;
+      expect(() => onChange({ target: radios[1] })).not.toThrow();
 
       const storage = new Map([["reflowpdf-reader-display", "invalid"]]);
       const localStorage = { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) };
+      radios[0].checked = true;
       runInNewContext(script, { document, localStorage });
-      expect(select.value).toBe("original");
-      select.value = "gray";
-      onChange();
+      expect(selected).toBe("original");
+      onChange({ target: radios[2] });
+      expect(storage.get("reflowpdf-reader-display")).toBe("invalid");
+      radios[2].checked = true;
+      onChange({ target: radios[2] });
       expect(storage.get("reflowpdf-reader-display")).toBe("gray");
-      select.value = "original";
+      radios[0].checked = true;
       runInNewContext(script, { document, localStorage });
-      expect(select.value).toBe("gray");
+      expect(selected).toBe("gray");
     } finally {
       vi.unstubAllGlobals();
     }

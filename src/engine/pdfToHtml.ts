@@ -62,8 +62,8 @@ const defaultDisplayLabels: ReaderDisplayLabels = {
 
 // The offline reader needs no script for switching modes. Only this fixed, CSP-pinned
 // script may run, to remember the choice where local-file storage is available.
-const DISPLAY_SCRIPT = "(()=>{const mode=document.getElementById('display-mode'),key='reflowpdf-reader-display';try{const saved=localStorage.getItem(key);if(saved&&Array.from(mode.options).some(option=>option.value===saved))mode.value=saved}catch{}mode.addEventListener('change',()=>{try{localStorage.setItem(key,mode.value)}catch{}})})();";
-const DISPLAY_SCRIPT_HASH = "sha256-qgGPgG6tS7dcHfHpyyALBMkZ+V7t6lBJos7k0Gggdsk=";
+const DISPLAY_SCRIPT = "(()=>{const group=document.getElementById('display-mode'),modes=Array.from(group.querySelectorAll('input')),key='reflowpdf-reader-display';try{const mode=modes.find(input=>input.value===localStorage.getItem(key));if(mode)mode.checked=true}catch{}group.addEventListener('change',event=>{const mode=event.target;if(!modes.includes(mode)||!mode.checked)return;try{localStorage.setItem(key,mode.value)}catch{}})})();";
+const DISPLAY_SCRIPT_HASH = "sha256-s2Bz0eyUmJQyhKYlgH8O3QO8X/Iztn6mL3BQEFCt59E=";
 
 export function htmlWriter(
   opts: HtmlOptions, title: string, toc: string, tocLabel: string, display = defaultDisplayLabels,
@@ -91,19 +91,29 @@ ul{padding-inline-start:1.3rem}a{color:var(--reader-link,#155a90)}li{margin:.35r
 nav a{display:flex;justify-content:space-between;align-items:baseline;gap:1em}
 nav span{font-variant-numeric:tabular-nums}
 .top{position:fixed;bottom:1rem;inset-inline-end:1rem;background:#19334b;color:white;border-radius:50%;text-align:center;width:44px;line-height:44px;text-decoration:none}
-.display{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:flex-end;gap:.5rem;flex-wrap:wrap;padding:.5rem 1rem;background:var(--reader-surface,white);margin-bottom:10px}
-.display select{min-height:44px;max-width:100%;font:inherit;color:inherit;background:var(--reader-surface,white);border:1px solid var(--reader-border,#617588);border-radius:.35rem;padding-inline:.5rem}
+.display{position:sticky;top:.5rem;z-index:1;box-sizing:border-box;width:max-content;max-width:calc(100% - 1rem);min-width:0;margin-block:.5rem .75rem;margin-inline:auto .5rem;padding:3px;border:1px solid var(--reader-border,#919fab);border-radius:.8rem;background:var(--reader-surface,white);box-shadow:0 2px 8px #0002}
+.display legend,.display input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.display-options{display:flex;gap:2px;font-size:.875rem;line-height:1.25}
+.display label{position:relative;min-width:0;display:flex}
+.display label span{box-sizing:border-box;display:grid;place-items:center;min-height:44px;min-width:min(44px,100%);padding:.4rem .65rem;text-align:center;overflow-wrap:anywhere;border:1px solid transparent;border-radius:.55rem;cursor:pointer}
+.display label:hover span{background:var(--reader-bg,#e8ebee)}
+.display input:checked+span{color:#19334b;background:#d9eaff;border-color:#7197bc;font-weight:650}
+.display input:focus-visible+span{outline:2px solid var(--reader-link,#155a90);outline-offset:-2px}
+@media(forced-colors:active){.display input:checked+span{border-color:Highlight!important;color:HighlightText!important;background:Highlight!important;forced-color-adjust:none}}
 @media screen{
-  img,nav{scroll-margin-top:4.5rem}
-  html:has(#display-mode option:is([value=dark],[value=gray]):checked){color-scheme:dark;--reader-bg:#191b1d;--reader-surface:#24272a;--reader-text:#eceff1;--reader-link:#9ad0ff;--reader-border:#929a9f}
-  html:has(#display-mode option[value=dark]:checked) body>img{filter:invert(.9) hue-rotate(180deg)}
-  html:has(#display-mode option[value=gray]:checked) body>img{filter:grayscale(1) invert(.9)}
+  img,nav{scroll-margin-top:5rem}
+  html:has(#display-mode input:is([value=dark],[value=gray]):checked){color-scheme:dark;--reader-bg:#191b1d;--reader-surface:#24272a;--reader-text:#eceff1;--reader-link:#9ad0ff;--reader-border:#929a9f}
+  html:has(#display-mode input:is([value=dark],[value=gray]):checked) .display input:checked+span{color:#e2f0ff;background:#263f56;border-color:#7dadd9}
+  html:has(#display-mode input[value=dark]:checked) body>img{filter:invert(.9) hue-rotate(180deg)}
+  html:has(#display-mode input[value=gray]:checked) body>img{filter:grayscale(1) invert(.9)}
 }
 @media print{html,body{background:white}nav,.top,.display{display:none}img{margin:0;break-after:page}}
 </style></head><body>
-<div class="display"><label for="display-mode">${escapeHtml(display.label)}</label><select id="display-mode">
-<option value="original">${escapeHtml(display.original)}</option><option value="dark">${escapeHtml(display.dark)}</option><option value="gray">${escapeHtml(display.grayscale)}</option>
-</select></div><script>${DISPLAY_SCRIPT}</script>`);
+<fieldset class="display" id="display-mode" dir="auto"><legend>${escapeHtml(display.label)}</legend><div class="display-options">
+<label><input type="radio" name="display-mode" value="original" checked><span>${escapeHtml(display.original)}</span></label>
+<label><input type="radio" name="display-mode" value="dark"><span>${escapeHtml(display.dark)}</span></label>
+<label><input type="radio" name="display-mode" value="gray"><span>${escapeHtml(display.grayscale)}</span></label>
+</div></fieldset><script>${DISPLAY_SCRIPT}</script>`);
   if (toc) html.push(`<nav id="toc"><strong>${escapeHtml(tocLabel)}</strong>${toc}</nav>
 <a class="top" href="#toc" aria-label="${escapeHtml(tocLabel)}">↑</a>`);
   return {
