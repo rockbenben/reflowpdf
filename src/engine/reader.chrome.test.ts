@@ -17,6 +17,7 @@ describe.skipIf(!chrome)("offline reader in Chrome", () => {
   let browser: Browser;
   let dir: string;
   let html: string;
+  const bookmark = '<li><a href="#p4">Chapter four</a></li>';
 
   beforeAll(async () => {
     browser = await chromium.launch({ executablePath: chrome });
@@ -36,7 +37,7 @@ describe.skipIf(!chrome)("offline reader in Chrome", () => {
     });
     try {
       const writer = htmlWriter({ zip: false, bookmarks: true, format: "jpeg", width: 800, quality: 50 },
-        "Book", '<ul><li><a href="#p4">Chapter four</a></li></ul>', "Contents", undefined, { pageCount: 6, id: "book" });
+        "Book", `<ul>${bookmark}</ul>`, "Contents", undefined, { pageCount: 6, id: "book" });
       for (let i = 1; i <= 6; i++) await writer.page(i, 1200, new ArrayBuffer(0));
       html = await writer.finish().text();
     } finally {
@@ -75,16 +76,43 @@ describe.skipIf(!chrome)("offline reader in Chrome", () => {
     await page.close();
   });
 
-  it("keeps the narrow sandbox preview scrollable after following a bookmark", async () => {
+  async function openPreview(markup: string, width: number) {
     const page = await browser.newPage();
     await page.route("http://localhost/preview", route => route.fulfill({ contentType: "text/html",
-      body: '<iframe sandbox="allow-same-origin" width="540" height="720"></iframe>' }));
+      body: `<iframe sandbox="allow-same-origin" width="${width}" height="720"></iframe>` }));
     await page.goto("http://localhost/preview");
     await page.evaluate(markup => {
       document.querySelector("iframe")!.src = URL.createObjectURL(new Blob([markup], { type: "text/html" }));
-    }, html);
+    }, markup);
     const frame = page.frameLocator("iframe");
     await frame.locator("#toc").waitFor({ state: "attached" });
+    return { page, frame };
+  }
+
+  it("keeps toolbar controls clickable while scrolling a long inline outline", async () => {
+    const entries = Array.from({ length: 60 }, (_, i) => `<li><a href="#p4">Section ${i + 1}</a></li>`);
+    const { page, frame } = await openPreview(html.replace(bookmark, entries.join("")), 480);
+    await frame.locator("body").evaluate(() => window.scrollTo(0, 500));
+    expect(await frame.locator("#toc").evaluate(el => el.getBoundingClientRect().bottom)).toBeGreaterThan(720);
+    // Locator.click() can scroll back to the top to avoid an overlay.
+    async function clickInPlace(text: string) {
+      const box = await frame.getByText(text, { exact: true }).boundingBox();
+      if (!box) throw new Error(`Missing toolbar control: ${text}`);
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    }
+    await clickInPlace("Dark");
+    expect(await frame.locator('#display-mode input[value="dark"]').isChecked()).toBe(true);
+    await clickInPlace("Original size");
+    expect(await frame.locator('#reader-size input[value="actual"]').isChecked()).toBe(true);
+    expect(await frame.locator("body").evaluate(() => scrollY)).toBe(500);
+    await clickInPlace("Section 20");
+    await expect.poll(() => frame.locator("#p4").evaluate(el => Math.abs(el.getBoundingClientRect().top -
+      parseFloat(getComputedStyle(el).scrollMarginTop)))).toBeLessThan(2);
+    await page.close();
+  });
+
+  it("keeps the narrow sandbox preview scrollable after following a bookmark", async () => {
+    const { page, frame } = await openPreview(html, 540);
     expect(await frame.locator(".toc-toggle").isVisible()).toBe(false);
     await frame.locator("nav a").click();
     expect(await frame.locator("html").evaluate(el => getComputedStyle(el).overflow)).not.toBe("hidden");

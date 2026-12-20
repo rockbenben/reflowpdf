@@ -134,6 +134,7 @@ nav span{color:var(--reader-muted,#55626e);font-size:.875rem;font-variant-numeri
 }
 @media(max-width:1079px){
   /* Without the navigation script, keep bookmarks in flow and use native links. */
+  html:not(.drawer-ready) .toc-head{position:static}
   .toc-wide-toggle,.toc-toggle,.toc-close,.toc-backdrop{display:none}
   html.drawer-ready .toc-toggle{display:flex}
   html.drawer-ready .toc-close{display:grid}
