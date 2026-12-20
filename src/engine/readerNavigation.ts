@@ -5,7 +5,9 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   const size = document.getElementById("reader-size");
   const input = document.getElementById("reader-page");
   const pages = document.getElementById("reader-pages").children;
-  const key = "reflowpdf-reader-page:" + form.dataset.book;
+  // The export ID distinguishes replacements at the same path; the path distinguishes copies.
+  // Do not include URL fragments: a bookmark still belongs to the same file.
+  const key = "reflowpdf-reader-page:" + form.dataset.book + ":" + location.protocol + "//" + location.host + location.pathname;
   const top = () => bar.getBoundingClientRect().height + 16;
   let page = 0, saved = 0, timer, directed;
   const numbered = value => Number.isInteger(value) && value >= 1 && value <= pages.length;
@@ -61,7 +63,7 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
       try { history.scrollRestoration = "manual"; } catch {}
       jump(remembered);
     } else if (numbered(explicit)) jump(explicit);
-    else mark(current());
+    else { mark(current()); saved = page; }
     form.addEventListener("submit", event => {
       event.preventDefault();
       const next = input.valueAsNumber;
@@ -81,4 +83,4 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   });
 })();`;
 // Keep this digest in sync with the exact script text. The export test verifies it.
-export const NAVIGATION_SCRIPT_HASH = "sha256-k+dkoGQq2ildYG47KIPHtKNXMD4e1xBZ4b1fkzEtPao=";
+export const NAVIGATION_SCRIPT_HASH = "sha256-X050c5yhC5m15UDza5Dhzk7j0wBbPdc7ioY6Jp3mDkc=";

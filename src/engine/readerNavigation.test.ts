@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { NAVIGATION_SCRIPT } from "./readerNavigation.js";
 
 function reader({
-  id = "book", saved = new Map<string, string>(), hash = "", storageBlocked = false, reload = false,
+  id = "book", saved = new Map<string, string>(), hash = "", path = "/reading/index.html", storageBlocked = false, reload = false,
 } = {}) {
   const handlers = new Map<string, () => void>();
   const event = { preventDefault() {} };
@@ -29,7 +29,7 @@ function reader({
       addEventListener: subscribe("doc:"),
       documentElement: { scrollHeight: 1408 * 900 + 150, style: { setProperty() {} } },
     },
-    window: scrolling, innerHeight: 600, location: { hash }, history: {},
+    window: scrolling, innerHeight: 600, location: { hash, protocol: "file:", host: "", pathname: path }, history: {},
     performance: { getEntriesByType: () => [{ type: reload ? "reload" : "navigate" }] },
     get localStorage() {
       if (storageBlocked) throw new Error("file storage denied");
@@ -55,11 +55,15 @@ it("tracks the current page without scanning all 1408 pages, and restores only t
   expect(a.field.placeholder).toBe("1201");
   expect(a.reads() - before).toBeLessThan(16);
   expect(reader({ id: "b", saved }).field.placeholder).toBe("1");
+  const copy = reader({ id: "a", saved, path: "/copy/index.html" });
+  expect(copy.field.placeholder).toBe("1");
+  copy.jump(888);
+  expect(reader({ id: "a", saved, path: "/copy/index.html" }).field.placeholder).toBe("888");
   expect(reader({ id: "a", saved }).field.placeholder).toBe("1201");
 });
 
 it("prioritizes an explicit page link on open and the last page on reload", () => {
-  const saved = new Map([["reflowpdf-reader-page:book", "80"]]);
+  const saved = new Map([["reflowpdf-reader-page:book:file:///reading/index.html", "80"]]);
   const a = reader({ hash: "#p5", saved });
   expect(a.field.placeholder).toBe("5");
   a.jump(21);

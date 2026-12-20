@@ -100,33 +100,34 @@ ul{padding-inline-start:1.3rem}a{color:var(--reader-link,#155a90)}li{margin:.35r
 nav a{display:flex;justify-content:space-between;align-items:baseline;gap:1em}
 nav span{font-variant-numeric:tabular-nums}
 .top{position:fixed;bottom:1rem;inset-inline-end:1rem;background:#19334b;color:white;border-radius:50%;text-align:center;width:44px;line-height:44px;text-decoration:none}
-.reader-tools{position:sticky;top:.5rem;z-index:1;display:flex;gap:.25rem;justify-content:flex-end;flex-wrap:wrap;align-items:center;pointer-events:none;box-sizing:border-box;width:max-content;max-width:calc(100% - 1rem);min-width:0;margin-block:.5rem .75rem;margin-inline:auto .5rem}
-.display,.reader-jump{min-width:0;max-width:100%;margin:0;pointer-events:auto;padding:3px;border:1px solid var(--reader-border,#919fab);border-radius:.8rem;background:var(--reader-surface,white);box-shadow:0 2px 8px #0002}
+.reader-tools{position:sticky;top:.5rem;z-index:1;display:flex;column-gap:.5rem;row-gap:2px;justify-content:flex-end;flex-wrap:wrap;align-items:center;box-sizing:border-box;width:max-content;max-width:calc(100% - 1rem);min-width:0;margin-block:.5rem .75rem;margin-inline:auto .5rem;padding:3px 5px;border:1px solid var(--reader-frame,#c8d1db);border-radius:.85rem;background:var(--reader-surface,white);box-shadow:0 2px 7px #0001}
+.display,.reader-jump{min-width:0;max-width:100%;margin:0;padding:0;border:0}
 .sr-only,.display legend,.display input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.display-options{display:flex;gap:2px;font-size:.875rem;line-height:1.25}
+.display-options{display:flex;gap:1px;font-size:.875rem;line-height:1.25}
 .display label{position:relative;min-width:0;display:flex}
-.display label span{box-sizing:border-box;display:grid;place-items:center;min-height:44px;min-width:min(44px,100%);padding:.4rem .65rem;text-align:center;overflow-wrap:anywhere;border:1px solid transparent;border-radius:.55rem;cursor:pointer}
-.display label:hover span{background:var(--reader-bg,#e8ebee)}
-.display input:checked+span{color:#19334b;background:#d9eaff;border-color:#7197bc;font-weight:650}
-.display input:focus-visible+span{outline:2px solid var(--reader-link,#155a90);outline-offset:-2px}
-@media(forced-colors:active){.display input:checked+span{border-color:Highlight!important;color:HighlightText!important;background:Highlight!important;forced-color-adjust:none}}
+.display label span{box-sizing:border-box;display:grid;place-items:center;min-height:44px;min-width:min(44px,100%);padding:.35rem .55rem;text-align:center;overflow-wrap:anywhere;border:1px solid transparent;border-radius:.55rem;cursor:pointer}
+.display label:hover span,.reader-jump button:hover{background:var(--reader-hover,#eef2f6)}
+.display input:checked+span{color:var(--reader-active-text,#16476b);background:var(--reader-active,#e0eefb);font-weight:650}
+.display input:focus-visible+span,.reader-jump :focus-visible{outline:2px solid var(--reader-link,#155a90);outline-offset:-2px}
+@media(forced-colors:active){.display input:checked+span{border-color:Highlight;color:HighlightText;background:Highlight;forced-color-adjust:none}}
 .reader-jump:not([hidden]){display:flex;align-items:center;gap:.25rem;font-size:.875rem;white-space:nowrap}
-.reader-jump input,.reader-jump button{box-sizing:border-box;min-height:44px;border:1px solid var(--reader-border,#919fab);border-radius:.55rem;font:inherit;color:inherit;background:var(--reader-surface,white)}
-.reader-jump input{width:4.5rem;padding-inline:.35rem}
-.reader-jump button{cursor:pointer;padding-inline:.6rem}
+.reader-jump input,.reader-jump button{box-sizing:border-box;min-height:44px;border-radius:.55rem;font:inherit;color:inherit;background:transparent}
+.reader-jump input{appearance:textfield;width:calc(max(2ch,var(--reader-digits,2ch)) + 1.15rem);border:1px solid var(--reader-frame,#c8d1db);padding-inline:.25rem;text-align:center}
+.reader-jump input::-webkit-inner-spin-button,.reader-jump input::-webkit-outer-spin-button{appearance:none;margin:0}
+.reader-jump input::placeholder{color:inherit;opacity:1}
+.reader-jump button{min-width:44px;border:1px solid transparent;cursor:pointer;padding-inline:.45rem;color:var(--reader-link,#155a90);font-weight:600}
 .reader-jump [dir=ltr]{font-variant-numeric:tabular-nums}
 @media(max-width:380px){
+  .reader-tools{column-gap:.25rem}
   #reader-size .display-options,.reader-jump{font-size:.75rem}
   #reader-size label span,.reader-jump button{padding-inline:.3rem}
-  .reader-jump input{width:3.5rem}
 }
 @media screen{
   img,nav{scroll-margin-top:var(--reader-offset,9rem)}
   html:has(#reader-size input[value=actual]:checked) main>img{width:var(--reader-original-width)}
   html:has(#reader-size input[value=actual]:checked) main{direction:ltr}
 
-  html:has(#display-mode input:is([value=dark],[value=gray]):checked){color-scheme:dark;--reader-bg:#191b1d;--reader-surface:#24272a;--reader-text:#eceff1;--reader-link:#9ad0ff;--reader-border:#929a9f}
-  html:has(#display-mode input:is([value=dark],[value=gray]):checked) .display input:checked+span{color:#e2f0ff;background:#263f56;border-color:#7dadd9}
+  html:has(#display-mode input:is([value=dark],[value=gray]):checked){color-scheme:dark;--reader-bg:#191b1d;--reader-surface:#24272a;--reader-text:#eceff1;--reader-link:#9ad0ff;--reader-frame:#58626b;--reader-hover:#303b45;--reader-active:#263f56;--reader-active-text:#e2f0ff}
   html:has(#display-mode input[value=dark]:checked) main>img{filter:invert(.9) hue-rotate(180deg)}
   html:has(#display-mode input[value=gray]:checked) main>img{filter:grayscale(1) invert(.9)}
 }
@@ -142,7 +143,7 @@ ${book ? `<fieldset class="display" id="reader-size" dir="auto"><legend>${escape
 <label><input type="radio" name="reader-size" value="fit" checked><span>${escapeHtml(labels.fit)}</span></label>
 <label><input type="radio" name="reader-size" value="actual"><span>${escapeHtml(labels.actual)}</span></label>
 </div></fieldset>
-<form class="reader-jump" id="reader-jump" data-book="${escapeHtml(book.id)}" hidden dir="auto">
+<form class="reader-jump" id="reader-jump" data-book="${escapeHtml(book.id)}" style="--reader-digits:${String(book.pageCount).length}ch" hidden dir="auto">
 <label class="sr-only" for="reader-page">${escapeHtml(labels.page)}</label><input id="reader-page" type="number" inputmode="numeric" min="1" max="${book.pageCount}" required placeholder="1" dir="ltr">
 <span dir="ltr">/ ${book.pageCount}</span><button>${escapeHtml(labels.go)}</button></form>` : ""}
 </div><script>${DISPLAY_SCRIPT}</script>`);
