@@ -69,6 +69,7 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   }
   document.addEventListener("DOMContentLoaded", () => {
     if (!pages.length) return;
+    if (toc) document.documentElement.classList?.add("drawer-ready");
     form.hidden = false;
     tocLinks = toc?.querySelectorAll
       ? Array.from(toc.querySelectorAll("a[href^='#p']")).map(link => {
@@ -87,6 +88,10 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
     if (numbered(explicit) && !reloading) jump(explicit);
     else if (numbered(remembered)) {
       try { history.scrollRestoration = "manual"; } catch {}
+      // Native fragment scrolling can run after DOMContentLoaded and undo the jump.
+      if (location.hash === "#reader-top" || numbered(explicit)) {
+        try { history.replaceState(history.state, "", location.href.split("#")[0]); } catch {}
+      }
       jump(remembered);
     } else if (numbered(explicit)) jump(explicit);
     else { mark(current()); saved = page; }
@@ -154,4 +159,4 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   });
 })();`;
 // Keep this digest in sync with the exact script text. The export test verifies it.
-export const NAVIGATION_SCRIPT_HASH = "sha256-RqQhB7jvMUUe0fCN4x03/pY79UfhXjuf3Bjd6YS4N3c=";
+export const NAVIGATION_SCRIPT_HASH = "sha256-xNulRwOPXve8q6iJgwF3zE4nFQgITmKwPuZ7QSa+zHg=";

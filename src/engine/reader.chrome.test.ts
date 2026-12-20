@@ -1,0 +1,101 @@
+import { existsSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium, type Browser } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { htmlWriter } from "./pdfToHtml.js";
+
+const chrome = process.env.CHROME_PATH || [
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/usr/bin/google-chrome",
+].find(path => existsSync(path));
+
+describe.skipIf(!chrome)("offline reader in Chrome", () => {
+  let browser: Browser;
+  let dir: string;
+  let html: string;
+
+  beforeAll(async () => {
+    browser = await chromium.launch({ executablePath: chrome });
+    dir = await mkdtemp(join(tmpdir(), "reflowpdf-reader-"));
+    const page = await browser.newPage();
+    const jpeg = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 800;
+      canvas.height = 1200;
+      return canvas.toDataURL("image/jpeg");
+    });
+    await page.close();
+    vi.stubGlobal("FileReader", class {
+      result = jpeg;
+      onload!: () => void;
+      readAsDataURL() { this.onload(); }
+    });
+    try {
+      const writer = htmlWriter({ zip: false, bookmarks: true, format: "jpeg", width: 800, quality: 50 },
+        "Book", '<ul><li><a href="#p4">Chapter four</a></li></ul>', "Contents", undefined, { pageCount: 6, id: "book" });
+      for (let i = 1; i <= 6; i++) await writer.page(i, 1200, new ArrayBuffer(0));
+      html = await writer.finish().text();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    await writeFile(join(dir, "book.html"), html);
+  });
+
+  afterAll(async () => {
+    await browser?.close();
+    if (dir) await rm(dir, { recursive: true, force: true });
+  });
+
+  it.each(["#p2", "#reader-top"])("resumes page five when returning with %s", async hash => {
+    const page = await browser.newPage({ viewport: { width: 540, height: 720 } });
+    await page.goto(pathToFileURL(join(dir, "book.html")).href + hash);
+    const field = page.locator("#reader-page");
+    expect(await field.getAttribute("placeholder")).toBe(hash === "#p2" ? "2" : "1");
+    await field.fill("5");
+    await field.press("Enter");
+    if (hash === "#reader-top") {
+      const url = page.url();
+      await page.goto("about:blank");
+      await page.goto(url);
+    } else await page.reload();
+    // Wait beyond the scroll handler's 120 ms storage update after native fragment scrolling.
+    await page.waitForTimeout(300);
+    expect(await field.getAttribute("placeholder")).toBe("5");
+    expect(await page.locator("#p5").evaluate(el => Math.abs(el.getBoundingClientRect().top -
+      document.querySelector("#reader-tools")!.getBoundingClientRect().height - 16))).toBeLessThan(2);
+    expect(await page.evaluate(() => localStorage.getItem("reflowpdf-reader-page:book:file://" + location.pathname))).toBe("5");
+    await page.locator(".toc-toggle").click();
+    await page.locator("nav a").click();
+    expect(await field.getAttribute("placeholder")).toBe("4");
+    expect(await page.locator("#toc-open").isChecked()).toBe(false);
+    await page.close();
+  });
+
+  it("keeps the narrow sandbox preview scrollable after following a bookmark", async () => {
+    const page = await browser.newPage();
+    await page.route("http://localhost/preview", route => route.fulfill({ contentType: "text/html",
+      body: '<iframe sandbox="allow-same-origin" width="540" height="720"></iframe>' }));
+    await page.goto("http://localhost/preview");
+    await page.evaluate(markup => {
+      document.querySelector("iframe")!.src = URL.createObjectURL(new Blob([markup], { type: "text/html" }));
+    }, html);
+    const frame = page.frameLocator("iframe");
+    await frame.locator("#toc").waitFor({ state: "attached" });
+    expect(await frame.locator(".toc-toggle").isVisible()).toBe(false);
+    await frame.locator("nav a").click();
+    expect(await frame.locator("html").evaluate(el => getComputedStyle(el).overflow)).not.toBe("hidden");
+    const target = frame.locator("#p4");
+    await expect.poll(() => target.evaluate(el => Math.abs(el.getBoundingClientRect().top -
+      parseFloat(getComputedStyle(el).scrollMarginTop)))).toBeLessThan(2);
+    await target.hover({ position: { x: 100, y: 100 } });
+    await page.mouse.wheel(0, 350);
+    await expect.poll(() => target.evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(0);
+    await frame.locator(".top").click();
+    await expect.poll(() => frame.locator("body").evaluate(() => scrollY)).toBe(0);
+    await page.close();
+  });
+});

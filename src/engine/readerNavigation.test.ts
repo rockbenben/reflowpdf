@@ -53,13 +53,15 @@ function reader({
     "reader-tools": bar, "reader-jump": form, "reader-size": size,
     "reader-page": input, "reader-pages": { children } };
   const queued: Array<() => void> = [];
+  const location = { hash, protocol: "file:", host: "", pathname: path, href: "file://" + path + hash };
   runInNewContext(NAVIGATION_SCRIPT, {
     document: {
       getElementById: (id: keyof typeof nodes) => nodes[id],
       addEventListener: subscribe("doc:"),
       documentElement: { scrollHeight: 1408 * 900 + 150, style: { setProperty() {} } },
     },
-    window: scrolling, innerHeight: 600, location: { hash, protocol: "file:", host: "", pathname: path }, history: {},
+    window: scrolling, innerHeight: 600, location,
+    history: { replaceState(_state: unknown, _title: string, url: string) { location.href = url; } },
     performance: { getEntriesByType: () => [{ type: reload ? "reload" : "navigate" }] },
     get localStorage() {
       if (storageBlocked) throw new Error("file storage denied");
@@ -69,7 +71,7 @@ function reader({
   });
   const dispatch = (event: string) => handlers.get(event)!();
   dispatch("doc:DOMContentLoaded");
-  return { field: input, form, position: () => scrolling.scrollY, jump(n: number) {
+  return { field: input, form, location, position: () => scrolling.scrollY, jump(n: number) {
     input.valueAsNumber = n; dispatch("form:submit");
   }, scrollTo(y: number) {
     scrolling.scrollY = y; dispatch("win:scroll"); dispatch("win:scroll"); queued.shift()!();
@@ -159,11 +161,21 @@ it("tracks the current page without scanning all 1408 pages, and restores only t
 it("prioritizes an explicit page link on open and the last page on reload", () => {
   const saved = new Map([["reflowpdf-reader-page:book:file:///reading/index.html", "80"]]);
   const a = reader({ hash: "#p5", saved });
+  expect(a.location.href).toBe("file:///reading/index.html#p5");
   expect(a.field.placeholder).toBe("5");
   a.jump(21);
   a.resize();
   expect(a.field.placeholder).toBe("21");
-  expect(reader({ hash: "#p5", reload: true, saved }).field.placeholder).toBe("21");
+  const reloaded = reader({ hash: "#p5", reload: true, saved });
+  expect(reloaded.field.placeholder).toBe("21");
+  expect(reloaded.location.href).toBe("file:///reading/index.html");
+});
+
+it("removes a stale back-to-top fragment before restoring progress", () => {
+  const saved = new Map([["reflowpdf-reader-page:book:file:///reading/index.html", "5"]]);
+  const reopened = reader({ hash: "#reader-top", saved });
+  expect(reopened.location.href).toBe("file:///reading/index.html");
+  expect(reopened.field.placeholder).toBe("5");
 });
 
 it("keeps jumping available when file storage is blocked and rejects invalid pages", () => {
