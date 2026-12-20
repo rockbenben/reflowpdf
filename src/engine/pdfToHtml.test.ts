@@ -119,4 +119,23 @@ describe("HTML export", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("ships the bounds, size choices and CSP-approved navigation with an offline book", async () => {
+    const writer = htmlWriter({
+      zip: true, bookmarks: false, format: "webp", width: 800, quality: 50,
+    }, "Book", "", "Contents", undefined, { pageCount: 1408, id: '"book<' });
+    await writer.page(1, 600, new Uint8Array([1]).buffer);
+    const html = strFromU8(unzipSync(new Uint8Array(await writer.finish().arrayBuffer()))["index.html"]);
+    expect(html).toContain('data-book="&quot;book&lt;"');
+    expect(html).toContain('min="1" max="1408"');
+    expect(html).toContain('name="reader-size" value="fit" checked');
+    expect(html).toContain('name="reader-size" value="actual"');
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    expect(scripts).toHaveLength(2);
+    expect(scripts[1].index).toBeGreaterThan(html.indexOf("</main>"));
+    for (const [, script] of scripts) {
+      expect(html).toContain("'sha256-" + createHash("sha256").update(script).digest("base64") + "'");
+    }
+    expect(html).not.toMatch(/script-src [^"]*unsafe-inline/);
+  });
 });

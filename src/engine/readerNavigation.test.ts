@@ -1,0 +1,78 @@
+import { runInNewContext } from "node:vm";
+import { expect, it } from "vitest";
+import { NAVIGATION_SCRIPT } from "./readerNavigation.js";
+
+function reader({
+  id = "book", saved = new Map<string, string>(), hash = "", storageBlocked = false, reload = false,
+} = {}) {
+  const handlers = new Map<string, () => void>();
+  const event = { preventDefault() {} };
+  const subscribe = (scope: string) => (name: string, fn: (ev: typeof event) => void) =>
+    handlers.set(scope + name, () => fn(event));
+  const scrolling = { scrollY: 0, addEventListener: subscribe("win:"), scrollTo: (_x: number, y: number) => {
+    scrolling.scrollY = Math.max(0, y);
+  } };
+  const input = { valueAsNumber: NaN, value: "", placeholder: "" };
+  const form = { dataset: { book: id }, hidden: true, addEventListener: subscribe("form:") };
+  const size = { addEventListener: subscribe("size:") };
+  const bar = { getBoundingClientRect: () => ({ height: 80 }) };
+  let reads = 0;
+  const children = Array.from({ length: 1408 }, (_, i) => ({
+    getBoundingClientRect() { reads++; return { top: 150 + i * 900 - scrolling.scrollY }; },
+  }));
+  const nodes = { "reader-tools": bar, "reader-jump": form, "reader-size": size,
+    "reader-page": input, "reader-pages": { children } };
+  const queued: Array<() => void> = [];
+  runInNewContext(NAVIGATION_SCRIPT, {
+    document: {
+      getElementById: (id: keyof typeof nodes) => nodes[id],
+      addEventListener: subscribe("doc:"),
+      documentElement: { scrollHeight: 1408 * 900 + 150, style: { setProperty() {} } },
+    },
+    window: scrolling, innerHeight: 600, location: { hash }, history: {},
+    performance: { getEntriesByType: () => [{ type: reload ? "reload" : "navigate" }] },
+    get localStorage() {
+      if (storageBlocked) throw new Error("file storage denied");
+      return { getItem: saved.get.bind(saved), setItem: saved.set.bind(saved) };
+    },
+    setTimeout(fn: () => void) { queued.push(fn); return queued.length; },
+  });
+  const dispatch = (event: string) => handlers.get(event)!();
+  dispatch("doc:DOMContentLoaded");
+  return { field: input, form, jump(n: number) {
+    input.valueAsNumber = n; dispatch("form:submit");
+  }, scrollTo(y: number) {
+    scrolling.scrollY = y; dispatch("win:scroll"); dispatch("win:scroll"); queued.shift()!();
+    expect(queued).toHaveLength(0);
+  }, resize() { dispatch("size:change"); }, reads: () => reads };
+}
+
+it("tracks the current page without scanning all 1408 pages, and restores only the same export", () => {
+  const saved = new Map<string, string>();
+  const a = reader({ id: "a", saved });
+  const before = a.reads();
+  a.scrollTo(150 + 1200 * 900 - 80);
+  expect(a.field.placeholder).toBe("1201");
+  expect(a.reads() - before).toBeLessThan(16);
+  expect(reader({ id: "b", saved }).field.placeholder).toBe("1");
+  expect(reader({ id: "a", saved }).field.placeholder).toBe("1201");
+});
+
+it("prioritizes an explicit page link on open and the last page on reload", () => {
+  const saved = new Map([["reflowpdf-reader-page:book", "80"]]);
+  const a = reader({ hash: "#p5", saved });
+  expect(a.field.placeholder).toBe("5");
+  a.jump(21);
+  a.resize();
+  expect(a.field.placeholder).toBe("21");
+  expect(reader({ hash: "#p5", reload: true, saved }).field.placeholder).toBe("21");
+});
+
+it("keeps jumping available when file storage is blocked and rejects invalid pages", () => {
+  const a = reader({ storageBlocked: true });
+  expect(a.form.hidden).toBe(false);
+  a.jump(1408);
+  expect(a.field.placeholder).toBe("1408");
+  for (const n of [0, 2.5, 1409, NaN]) a.jump(n);
+  expect(a.field.placeholder).toBe("1408");
+});

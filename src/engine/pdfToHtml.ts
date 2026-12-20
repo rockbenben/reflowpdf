@@ -1,6 +1,8 @@
 import { Zip, ZipPassThrough, strToU8 } from "fflate";
 import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 
+import { NAVIGATION_SCRIPT, NAVIGATION_SCRIPT_HASH } from "./readerNavigation.js";
+
 declare const __PDFJS_ASSETS__: string;
 
 export interface HtmlOptions {
@@ -54,11 +56,14 @@ export interface ReaderDisplayLabels {
   original: string;
   dark: string;
   grayscale: string;
+  navigation?: { page: string; go: string; size: string; fit: string; actual: string };
 }
 
 const defaultDisplayLabels: ReaderDisplayLabels = {
   label: "Display", original: "Original", dark: "Dark", grayscale: "Dark grayscale",
 };
+
+const defaultNavigation = { page: "Page", go: "Go", size: "Page size", fit: "Fit width", actual: "Original size" };
 
 // The offline reader needs no script for switching modes. Only this fixed, CSP-pinned
 // script may run, to remember the choice where local-file storage is available.
@@ -67,7 +72,10 @@ const DISPLAY_SCRIPT_HASH = "sha256-s2Bz0eyUmJQyhKYlgH8O3QO8X/Iztn6mL3BQEFCt59E=
 
 export function htmlWriter(
   opts: HtmlOptions, title: string, toc: string, tocLabel: string, display = defaultDisplayLabels,
+  book?: { pageCount: number; id: string },
 ) {
+  const labels = display.navigation ?? defaultNavigation;
+  const scriptPolicy = ["'" + DISPLAY_SCRIPT_HASH + "'", ...(book ? ["'" + NAVIGATION_SCRIPT_HASH + "'"] : [])].join(" ");
   const parts: BlobPart[] = [];
   const zip = opts.zip ? new Zip((error, chunk) => {
     if (error) throw error;
@@ -81,18 +89,20 @@ export function htmlWriter(
   const html: BlobPart[] = zip ? [] : parts;
   html.push(`<!doctype html><html dir="auto"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src '${DISPLAY_SCRIPT_HASH}'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src ${scriptPolicy}">
 <title>${escapeHtml(title)}</title><style>
 html{background:var(--reader-bg,#e8ebee)}
 body{margin:0 auto;max-width:${opts.width}px;background:var(--reader-bg,#e8ebee);color:var(--reader-text,#192838);font:16px/1.6 system-ui,sans-serif}
+main{overflow-x:auto}
 img{display:block;width:100%;height:auto;margin:0 auto 10px;background:white}
 nav{padding:1rem;background:var(--reader-surface,white);margin-bottom:10px;overflow-wrap:anywhere}
 ul{padding-inline-start:1.3rem}a{color:var(--reader-link,#155a90)}li{margin:.35rem 0}
 nav a{display:flex;justify-content:space-between;align-items:baseline;gap:1em}
 nav span{font-variant-numeric:tabular-nums}
 .top{position:fixed;bottom:1rem;inset-inline-end:1rem;background:#19334b;color:white;border-radius:50%;text-align:center;width:44px;line-height:44px;text-decoration:none}
-.display{position:sticky;top:.5rem;z-index:1;box-sizing:border-box;width:max-content;max-width:calc(100% - 1rem);min-width:0;margin-block:.5rem .75rem;margin-inline:auto .5rem;padding:3px;border:1px solid var(--reader-border,#919fab);border-radius:.8rem;background:var(--reader-surface,white);box-shadow:0 2px 8px #0002}
-.display legend,.display input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.reader-tools{position:sticky;top:.5rem;z-index:1;display:flex;gap:.25rem;justify-content:flex-end;flex-wrap:wrap;align-items:center;pointer-events:none;box-sizing:border-box;width:max-content;max-width:calc(100% - 1rem);min-width:0;margin-block:.5rem .75rem;margin-inline:auto .5rem}
+.display,.reader-jump{min-width:0;max-width:100%;margin:0;pointer-events:auto;padding:3px;border:1px solid var(--reader-border,#919fab);border-radius:.8rem;background:var(--reader-surface,white);box-shadow:0 2px 8px #0002}
+.sr-only,.display legend,.display input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .display-options{display:flex;gap:2px;font-size:.875rem;line-height:1.25}
 .display label{position:relative;min-width:0;display:flex}
 .display label span{box-sizing:border-box;display:grid;place-items:center;min-height:44px;min-width:min(44px,100%);padding:.4rem .65rem;text-align:center;overflow-wrap:anywhere;border:1px solid transparent;border-radius:.55rem;cursor:pointer}
@@ -100,22 +110,45 @@ nav span{font-variant-numeric:tabular-nums}
 .display input:checked+span{color:#19334b;background:#d9eaff;border-color:#7197bc;font-weight:650}
 .display input:focus-visible+span{outline:2px solid var(--reader-link,#155a90);outline-offset:-2px}
 @media(forced-colors:active){.display input:checked+span{border-color:Highlight!important;color:HighlightText!important;background:Highlight!important;forced-color-adjust:none}}
+.reader-jump:not([hidden]){display:flex;align-items:center;gap:.25rem;font-size:.875rem;white-space:nowrap}
+.reader-jump input,.reader-jump button{box-sizing:border-box;min-height:44px;border:1px solid var(--reader-border,#919fab);border-radius:.55rem;font:inherit;color:inherit;background:var(--reader-surface,white)}
+.reader-jump input{width:4.5rem;padding-inline:.35rem}
+.reader-jump button{cursor:pointer;padding-inline:.6rem}
+.reader-jump [dir=ltr]{font-variant-numeric:tabular-nums}
+@media(max-width:380px){
+  #reader-size .display-options,.reader-jump{font-size:.75rem}
+  #reader-size label span,.reader-jump button{padding-inline:.3rem}
+  .reader-jump input{width:3.5rem}
+}
 @media screen{
-  img,nav{scroll-margin-top:5rem}
+  img,nav{scroll-margin-top:var(--reader-offset,9rem)}
+  html:has(#reader-size input[value=actual]:checked) main>img{width:var(--reader-original-width)}
+  html:has(#reader-size input[value=actual]:checked) main{direction:ltr}
+
   html:has(#display-mode input:is([value=dark],[value=gray]):checked){color-scheme:dark;--reader-bg:#191b1d;--reader-surface:#24272a;--reader-text:#eceff1;--reader-link:#9ad0ff;--reader-border:#929a9f}
   html:has(#display-mode input:is([value=dark],[value=gray]):checked) .display input:checked+span{color:#e2f0ff;background:#263f56;border-color:#7dadd9}
-  html:has(#display-mode input[value=dark]:checked) body>img{filter:invert(.9) hue-rotate(180deg)}
-  html:has(#display-mode input[value=gray]:checked) body>img{filter:grayscale(1) invert(.9)}
+  html:has(#display-mode input[value=dark]:checked) main>img{filter:invert(.9) hue-rotate(180deg)}
+  html:has(#display-mode input[value=gray]:checked) main>img{filter:grayscale(1) invert(.9)}
 }
-@media print{html,body{background:white}nav,.top,.display{display:none}img{margin:0;break-after:page}}
-</style></head><body>
+@media print{html,body{background:white}nav,.top,.reader-tools{display:none}main{overflow:visible}img{margin:0;break-after:page}}
+</style></head><body style="--reader-original-width:${opts.width}px">
+<div class="reader-tools" id="reader-tools">
 <fieldset class="display" id="display-mode" dir="auto"><legend>${escapeHtml(display.label)}</legend><div class="display-options">
 <label><input type="radio" name="display-mode" value="original" checked><span>${escapeHtml(display.original)}</span></label>
 <label><input type="radio" name="display-mode" value="dark"><span>${escapeHtml(display.dark)}</span></label>
 <label><input type="radio" name="display-mode" value="gray"><span>${escapeHtml(display.grayscale)}</span></label>
-</div></fieldset><script>${DISPLAY_SCRIPT}</script>`);
+</div></fieldset>
+${book ? `<fieldset class="display" id="reader-size" dir="auto"><legend>${escapeHtml(labels.size)}</legend><div class="display-options">
+<label><input type="radio" name="reader-size" value="fit" checked><span>${escapeHtml(labels.fit)}</span></label>
+<label><input type="radio" name="reader-size" value="actual"><span>${escapeHtml(labels.actual)}</span></label>
+</div></fieldset>
+<form class="reader-jump" id="reader-jump" data-book="${escapeHtml(book.id)}" hidden dir="auto">
+<label class="sr-only" for="reader-page">${escapeHtml(labels.page)}</label><input id="reader-page" type="number" inputmode="numeric" min="1" max="${book.pageCount}" required placeholder="1" dir="ltr">
+<span dir="ltr">/ ${book.pageCount}</span><button>${escapeHtml(labels.go)}</button></form>` : ""}
+</div><script>${DISPLAY_SCRIPT}</script>`);
   if (toc) html.push(`<nav id="toc"><strong>${escapeHtml(tocLabel)}</strong>${toc}</nav>
 <a class="top" href="#toc" aria-label="${escapeHtml(tocLabel)}">↑</a>`);
+  html.push('<main id="reader-pages">');
   return {
     async page(n: number, height: number, bytes: ArrayBuffer) {
       let src = `images/${n}.${opts.format}`;
@@ -126,7 +159,7 @@ nav span{font-variant-numeric:tabular-nums}
       html.push(zip ? tag : new Blob([tag]));
     },
     finish() {
-      html.push("</body></html>");
+      html.push("</main>", book ? `<script>${NAVIGATION_SCRIPT}</script>` : "", "</body></html>");
       if (zip) {
         addFile("index.html", strToU8(html.join("")));
         zip.end();
@@ -174,7 +207,10 @@ export async function pdfToHtml(
   try {
     const pdf = await task.promise;
     const toc = opts.bookmarks ? await outlineHtml(pdf) : "";
-    const writer = htmlWriter(opts, title, toc, tocLabel, display);
+    // Storage on file URLs can be shared by unrelated files. Use a generated
+    // export identity rather than the document title, URL or PDF metadata.
+    const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, "0")).join("");
+    const writer = htmlWriter(opts, title, toc, tocLabel, display, { pageCount: pdf.numPages, id });
     let written = 0;
     async function flush() {
       signal.throwIfAborted();

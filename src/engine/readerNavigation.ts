@@ -1,0 +1,84 @@
+// Fixed inline runtime. Assets exported as file:// must work without a server.
+export const NAVIGATION_SCRIPT = String.raw`(() => {
+  const bar = document.getElementById("reader-tools");
+  const form = document.getElementById("reader-jump");
+  const size = document.getElementById("reader-size");
+  const input = document.getElementById("reader-page");
+  const pages = document.getElementById("reader-pages").children;
+  const key = "reflowpdf-reader-page:" + form.dataset.book;
+  const top = () => bar.getBoundingClientRect().height + 16;
+  let page = 0, saved = 0, timer, directed;
+  const numbered = value => Number.isInteger(value) && value >= 1 && value <= pages.length;
+  function current() {
+    const line = top() + 2;
+    let low = 0, high = pages.length - 1;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (pages[mid].getBoundingClientRect().top <= line) low = mid;
+      else high = mid - 1;
+    }
+    if (window.scrollY > 0 && window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) return pages.length;
+    return low + 1;
+  }
+  function mark(next) {
+    page = next;
+    input.placeholder = String(next);
+  }
+  function save() {
+    if (saved === page) return;
+    saved = page;
+    try { localStorage.setItem(key, String(page)); } catch {}
+  }
+  function track() {
+    if (!pages.length) return;
+    if (window.scrollY !== directed) {
+      directed = undefined;
+      mark(current());
+    }
+    save();
+  }
+  function jump(next) {
+    if (!numbered(next)) return;
+    const dest = pages[next - 1];
+    window.scrollTo(0, window.scrollY + dest.getBoundingClientRect().top - top());
+    directed = window.scrollY;
+    mark(next);
+    save();
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    if (!pages.length) return;
+    form.hidden = false;
+    const measure = () => document.documentElement.style.setProperty("--reader-offset", top() + "px");
+    measure();
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(measure).observe(bar);
+    let remembered;
+    try { remembered = Number(localStorage.getItem(key)); } catch {}
+    const anchor = /^#p([1-9][0-9]*)$/.exec(location.hash);
+    const explicit = anchor ? Number(anchor[1]) : 0;
+    const reloading = performance.getEntriesByType?.("navigation")[0]?.type === "reload";
+    if (numbered(explicit) && !reloading) jump(explicit);
+    else if (numbered(remembered)) {
+      try { history.scrollRestoration = "manual"; } catch {}
+      jump(remembered);
+    } else if (numbered(explicit)) jump(explicit);
+    else mark(current());
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const next = input.valueAsNumber;
+      if (!numbered(next)) return;
+      jump(next);
+      input.value = "";
+    });
+    size.addEventListener("change", () => jump(page));
+    window.addEventListener("scroll", () => {
+      if (timer !== undefined) return;
+      timer = setTimeout(() => { timer = undefined; track(); }, 120);
+    }, { passive: true });
+    window.addEventListener("pagehide", track);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") track();
+    });
+  });
+})();`;
+// Keep this digest in sync with the exact script text. The export test verifies it.
+export const NAVIGATION_SCRIPT_HASH = "sha256-k+dkoGQq2ildYG47KIPHtKNXMD4e1xBZ4b1fkzEtPao=";

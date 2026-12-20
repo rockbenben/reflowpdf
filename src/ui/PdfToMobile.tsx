@@ -308,7 +308,11 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
               pages = total;
               opts.onProgress?.({ page, total });
             },
-            { label: t("htmlDisplay"), original: t("htmlDisplayOriginal"), dark: t("htmlDisplayDark"), grayscale: t("htmlDisplayGray") },
+            {
+              label: t("htmlDisplay"), original: t("htmlDisplayOriginal"), dark: t("htmlDisplayDark"), grayscale: t("htmlDisplayGray"),
+              navigation: { page: t("htmlReaderPage"), go: t("htmlReaderGo"), size: t("htmlReaderSize"),
+                fit: t("htmlReaderFit"), actual: t("htmlReaderActual") },
+            },
           )
         : new Blob([await convertFn(input, opts) as BlobPart], { type: "application/pdf" });
       ac.signal.throwIfAborted();
