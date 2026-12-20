@@ -142,4 +142,24 @@ describe("HTML export", () => {
     }
     expect(html).not.toMatch(/script-src [^"]*unsafe-inline/);
   });
+
+  it("wires responsive sidebar and zero-JS drawer markup when a TOC is present", async () => {
+    const writer = htmlWriter({
+      zip: true, bookmarks: true, format: "webp", width: 800, quality: 50,
+    }, "Book", '<ul><li><a href="#p1"><bdi>Intro</bdi> <span>1</span></a></li></ul>', "Contents", undefined, { pageCount: 3, id: "tocbook" });
+    await writer.page(1, 600, new Uint8Array([1]).buffer);
+    const html = strFromU8(unzipSync(new Uint8Array(await writer.finish().arrayBuffer()))["index.html"]);
+    expect(html).toContain('<body id="reader-top" class="has-toc"');
+    expect(html).toContain('<label class="toc-toggle"><input type="checkbox" id="toc-open">');
+    expect(html).not.toContain('id="toc-open" checked');
+    expect(html).toContain('<label class="toc-backdrop" for="toc-open" aria-hidden="true"></label>');
+    expect(html).toContain('<nav id="toc" aria-label="Contents"><div class="toc-head"><strong>Contents</strong><label class="toc-close" for="toc-open" aria-label="×">×</label></div><ul>');
+    expect(html).toContain('<a class="top" href="#reader-top" aria-label="Page 1">↑</a>');
+    expect(html.match(/class="reader-group-heading"/g)).toHaveLength(3);
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    expect(scripts).toHaveLength(2);
+    for (const [, script] of scripts) {
+      expect(html).toContain("'sha256-" + createHash("sha256").update(script).digest("base64") + "'");
+    }
+  });
 });

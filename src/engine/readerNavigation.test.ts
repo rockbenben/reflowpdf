@@ -3,12 +3,12 @@ import { expect, it } from "vitest";
 import { NAVIGATION_SCRIPT } from "./readerNavigation.js";
 
 function reader({
-  id = "book", saved = new Map<string, string>(), hash = "", path = "/reading/index.html", storageBlocked = false, reload = false,
+  id = "book", saved = new Map<string, string>(), hash = "", path = "/reading/index.html", storageBlocked = false, reload = false, sidebarToc = false,
 } = {}) {
-  const handlers = new Map<string, () => void>();
+  const handlers = new Map<string, (ev?: unknown) => void>();
   const event = { preventDefault() {} };
   const subscribe = (scope: string) => (name: string, fn: (ev: typeof event) => void) =>
-    handlers.set(scope + name, () => fn(event));
+    handlers.set(scope + name, (ev = event) => fn(ev as typeof event));
   const scrolling = { scrollY: 0, innerWidth: 480, addEventListener: subscribe("win:"), scrollTo: (_x: number, y: number) => {
     scrolling.scrollY = Math.max(0, y);
   } };
@@ -20,8 +20,13 @@ function reader({
   const children = Array.from({ length: 1408 }, (_, i) => ({
     getBoundingClientRect() { reads++; return { top: 150 + i * pageHeight - scrolling.scrollY }; },
   }));
-  const toc = { getBoundingClientRect: () => ({ bottom: 140 - scrolling.scrollY }) };
-  const nodes = { toc, "reader-tools": bar, "reader-jump": form, "reader-size": size,
+  const toc = {
+    getBoundingClientRect: () => ({ bottom: sidebarToc ? 720 : 140 - scrolling.scrollY }),
+    addEventListener: subscribe("toc:"),
+  };
+  let tocFocused = false;
+  const tocOpen = { checked: false, focus() { tocFocused = true; } };
+  const nodes = { toc, "toc-open": tocOpen, "reader-tools": bar, "reader-jump": form, "reader-size": size,
     "reader-page": input, "reader-pages": { children } };
   const queued: Array<() => void> = [];
   runInNewContext(NAVIGATION_SCRIPT, {
@@ -50,7 +55,14 @@ function reader({
     pageHeight = heightPerPage;
     handlers.get("win:resize")?.();
     dispatch("win:pagehide");
-  }, resize() { dispatch("size:change"); }, reads: () => reads };
+  }, resize() { dispatch("size:change"); }, reads: () => reads,
+  tocOpen, tocFocused: () => tocFocused,
+  clickToc(isLink: boolean) {
+    handlers.get("toc:click")!({ target: { closest: (sel: string) => isLink && sel === "a[href]" ? {} : null } });
+  },
+  pressKey(key: string) {
+    handlers.get("doc:keydown")!({ key });
+  } };
 }
 
 it("keeps the reading page through width changes without snapping on height-only resize", () => {
@@ -122,4 +134,29 @@ it("keeps jumping available when file storage is blocked and rejects invalid pag
   expect(a.field.placeholder).toBe("1408");
   for (const n of [0, 2.5, 1409, NaN]) a.jump(n);
   expect(a.field.placeholder).toBe("1408");
+});
+
+it("keeps tracking and realigning pages when TOC is displayed as a side-by-side sidebar", () => {
+  const saved = new Map<string, string>();
+  const a = reader({ saved, sidebarToc: true });
+  a.scrollTo(2000);
+  expect(a.field.placeholder).toBe("3");
+  expect(reader({ saved, sidebarToc: true }).field.placeholder).toBe("3");
+  a.viewport(1280, 1200);
+  expect(a.position()).toBe(150 + 2 * 1200 - 96);
+});
+
+it("closes the TOC drawer on link click and on Escape with focus restoration", () => {
+  const a = reader({ sidebarToc: true });
+  a.tocOpen.checked = true;
+  a.clickToc(false);
+  expect(a.tocOpen.checked).toBe(true);
+  a.clickToc(true);
+  expect(a.tocOpen.checked).toBe(false);
+  a.tocOpen.checked = true;
+  a.pressKey("Enter");
+  expect(a.tocOpen.checked).toBe(true);
+  a.pressKey("Escape");
+  expect(a.tocOpen.checked).toBe(false);
+  expect(a.tocFocused()).toBe(true);
 });

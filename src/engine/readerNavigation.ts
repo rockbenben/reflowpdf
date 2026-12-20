@@ -6,11 +6,12 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
   const input = document.getElementById("reader-page");
   const pages = document.getElementById("reader-pages").children;
   const toc = document.getElementById("toc");
+  const tocOpen = document.getElementById("toc-open");
   // The export ID distinguishes replacements at the same path; the path distinguishes copies.
   // Do not include URL fragments: a bookmark still belongs to the same file.
   const key = "reflowpdf-reader-page:" + form.dataset.book + ":" + location.protocol + "//" + location.host + location.pathname;
   const top = () => bar.getBoundingClientRect().height + 16;
-  const inOutline = () => toc && toc.getBoundingClientRect().bottom > top();
+  const inOutline = () => toc && pages.length && toc.getBoundingClientRect().bottom <= pages[0].getBoundingClientRect().top && toc.getBoundingClientRect().bottom > top();
   let page = 0, saved = 0, timer, directed;
   const numbered = value => Number.isInteger(value) && value >= 1 && value <= pages.length;
   function current() {
@@ -92,7 +93,18 @@ export const NAVIGATION_SCRIPT = String.raw`(() => {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") track();
     });
+    if (toc && tocOpen) {
+      toc.addEventListener("click", event => {
+        if (event.target.closest?.("a[href]")) tocOpen.checked = false;
+      });
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && tocOpen.checked) {
+          tocOpen.checked = false;
+          tocOpen.focus?.();
+        }
+      });
+    }
   });
 })();`;
 // Keep this digest in sync with the exact script text. The export test verifies it.
-export const NAVIGATION_SCRIPT_HASH = "sha256-Qh7a5DtfNoRJtByIYCt3TDC1n+g7YS/UUMKWjmfTNBQ=";
+export const NAVIGATION_SCRIPT_HASH = "sha256-4qiJcvBoRJqa3lnx0QZuUwElP1B21xk/X6JtS91POKs=";
