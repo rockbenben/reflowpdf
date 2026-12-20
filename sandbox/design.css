@@ -880,12 +880,21 @@ body {
 }
 
 .rp-busy-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
 }
+
+.rp-busy-status { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.rp-busy-file { margin-block-end: 2px; }
+.rp-busy-detail { font-weight: 400; color: var(--graphite-2); }
+.rp-busy-status bdi { font-variant-numeric: tabular-nums; }
+.rp-page-progress { display: block; width: 100%; height: 4px; border: 0; border-radius: 8px; overflow: hidden; appearance: none; background: var(--line); accent-color: var(--lens); }
+.rp-page-progress::-webkit-progress-bar { background: var(--line); }
+.rp-page-progress::-webkit-progress-value { background: var(--lens); }
+.rp-page-progress::-moz-progress-bar { background: var(--lens); }
+@media (forced-colors: active) { .rp-page-progress { appearance: auto; } }
 
 .rp-result-card {
   display: flex;
@@ -1928,3 +1937,10 @@ body {
     transform: none;
   }
 }
+
+.rp-batch-files { margin-block: .5rem; overflow-wrap: anywhere; }
+.rp-batch-files summary { cursor: pointer; }
+.rp-batch-files ol, .rp-batch-results ul { max-height: 14rem; overflow: auto; margin-block: .5rem; }
+.rp-batch-results ul { list-style: none; padding-inline-start: 0; }
+.rp-batch-results li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; margin-block: .375rem; overflow-wrap: anywhere; }
+.rp-batch-results li bdi, .rp-batch-results li span { min-width: 0; }

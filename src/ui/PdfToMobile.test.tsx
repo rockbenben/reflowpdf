@@ -63,7 +63,35 @@ function pickFile(size = PDF.byteLength) {
   return file;
 }
 
+function pickBatch() {
+  const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+  const candidates = ["one.pdf", "broken.pdf", "two.pdf"].map((name, i) => {
+    const file = new File([PDF], name, { type: "application/pdf" });
+    const content = i === 1 ? new Uint8Array([1, 2, 3]) : PDF;
+    Object.defineProperty(file, "slice", { value: () => ({ arrayBuffer: async () => content.slice().buffer }) });
+    Object.defineProperty(file, "arrayBuffer", { value: async () => content.slice().buffer });
+    return file;
+  });
+  fireEvent.change(input, { target: { files: candidates } });
+}
+
 describe("PdfToMobile", () => {
+  it.each(["auto", "split", "html"])("runs a mixed batch in %s and keeps both valid results", async mode => {
+    const bytes = new Uint8Array([...PDF, 46, 55]);
+    const convert = vi.fn().mockResolvedValue(bytes);
+    exportHtml.mockReset().mockResolvedValue(new Blob(["html"]));
+    render(<PdfToMobile convert={convert} />);
+    pickBatch();
+    if (mode !== "auto") fireEvent.click(screen.getByText(mode === "split" ? zh.layoutSplit : zh.tabHtml));
+    expect(await screen.findByText(zh.batchHint)).toBeTruthy();
+    fireEvent.click(screen.getByTestId("convert-btn").querySelector("button")!);
+    const output = await screen.findByRole("region", { name: zh.resultTitle });
+    expect(within(output).getByText(zh.errNotPdf)).toBeTruthy();
+    expect(within(output).getByText("2/3")).toBeTruthy();
+    expect(within(output).getAllByRole("button", { name: new RegExp(zh.download) })).toHaveLength(2);
+    expect(mode === "html" ? exportHtml : convert).toHaveBeenCalledTimes(2);
+    if (mode === "split") expect(convert.mock.calls[0][1]).toMatchObject({ layout: "split" });
+  });
   it.each(["mobile", "tablet", "split"])("reviews settings before exporting the generated %s PDF and keeps its download", async (mode) => {
     const bytes = new Uint8Array([...PDF, 46, 55, 10]);
     const convert = vi.fn().mockResolvedValue(bytes);
@@ -402,12 +430,17 @@ describe("PdfToMobile", () => {
     const status = () => screen.getByTestId("status-line").textContent ?? "";
     await waitFor(() => expect(status()).toBe(`${zh.loadingEngine} 5.2 MB / 27.3 MB`));
     // No page bar yet — a 0% bar next to a byte counter reads as stuck.
-    expect(document.querySelector(".ant-progress")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(btn.closest("[hidden]")).not.toBeNull();
+    expect(screen.getByTestId("cancel-btn").closest("[hidden]")).toBeNull();
     release();
     await waitFor(() => expect(status()).toBe(`${zh.loadingEngine} 28.3 MB`));
     release();
-    await waitFor(() => expect(status()).toBe(`${zh.converting} 25%`));
-    expect(document.querySelector(".ant-progress")).toBeTruthy();
+    await waitFor(() => expect(status()).toBe(zh.converting + " · " + zh.htmlPages + " 1/4"));
+    const pageBar = screen.getByRole("progressbar", { name: zh.htmlPages }) as HTMLProgressElement;
+    expect(pageBar.value).toBe(1);
+    expect(pageBar.max).toBe(4);
+    expect(pageBar.closest(".rp-run-slot")).toBe(btn.closest(".rp-run-slot"));
     release();
     await screen.findByText(zh.resultTitle);
   });
@@ -443,6 +476,9 @@ describe("PdfToMobile", () => {
     fireEvent.click(btn);
 
     await screen.findByTestId("cancel-btn");
+    expect(screen.getByTestId("status-line").textContent).toBe(zh.preparingConversion);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(btn.closest("[hidden]")).not.toBeNull();
     fireEvent.click(screen.getByTestId("cancel-btn").querySelector("button")!);
 
     expect(await screen.findByText(zh.cancelled)).toBeTruthy();

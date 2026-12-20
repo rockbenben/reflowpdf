@@ -53,6 +53,7 @@ export default defineConfig(({ command }) => {
     plugins: [react(), {
       name: "pages-engine",
       generateBundle() {
+        this.emitFile({ type: "asset", fileName: "licenses/zip.js.txt", source: readFileSync("node_modules/@zip.js/zip.js/LICENSE") });
         // PDF.js requests these on demand for e.g. CJK text and JPEG 2000 scans.
         for (const dir of ["cmaps", "standard_fonts", "iccs", "wasm"]) {
           const base = `node_modules/pdfjs-dist/${dir}`;

@@ -3,7 +3,7 @@ import {
   Alert,
   Button,
   Card,
-  Progress,
+  ConfigProvider,
   Segmented,
   Slider,
   Switch,
@@ -38,6 +38,7 @@ import {
 import { ModeDiagram, type ModeDiagramKind } from "./ModeDiagram.js";
 import { formatMessage, zh, type Messages } from "./messages.js";
 import { loadPreferences, reusableSplit, savePreferences, type Preferences } from "./preferences.js";
+import { batchArchive, BATCH_ARCHIVE_NAME, getArchivePicker, runBatch, uniqueBatchName, writeBatchArchive, type BatchEntry } from "./batch.js";
 import { defaultHtml, HtmlSettings } from "./HtmlSettings.js";
 
 type ConvertFn = (input: Uint8Array, opts: ConvertOptions) => Promise<Uint8Array>;
@@ -54,6 +55,18 @@ export interface PdfToMobileProps {
 }
 
 type Phase = "idle" | "busy" | "done" | "error";
+type ConversionError = "errEncrypted" | "errGeneric" | "errNoFile" | "errTooLarge" | "errNotPdf" | "errEngine";
+type Output = { blob: Blob; name: string; pages?: number };
+class InputError extends Error {
+  constructor(readonly code: ConversionError) { super(code); }
+}
+function classifyError(error: unknown): ConversionError {
+  if (error instanceof InputError) return error.code;
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+  if (/password|encrypt/.test(message)) return "errEncrypted";
+  if (/engine load failed|engine download failed|failed to fetch|networkerror/.test(message)) return "errEngine";
+  return "errGeneric";
+}
 type AutoLayout = Preferences["layout"];
 
 /** Which description line to show for the currently-selected auto layout mode. */
@@ -107,17 +120,64 @@ function hasPdfHeader(head: Uint8Array): boolean {
 export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader = true }: PdfToMobileProps) {
   const t = useCallback((k: keyof Messages) => messages[k], [messages]);
 
-  const [original, setOriginal] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const original = files[0] ?? null;
+  const isBatch = files.length > 1;
   const [htmlSource, setHtmlSource] = useState<File | null>(null);
   const file = htmlSource ?? original;
   const [dragOverBar, setDragOverBar] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [pct, setPct] = useState(0);
+  const [pageProgress, setPageProgress] = useState<{ page: number; total: number } | null>(null);
   const [engine, setEngine] = useState<{ loaded: number; total: number; source: EngineSource } | null>(null);
-  const [errorKey, setErrorKey] = useState<
-    "errEncrypted" | "errGeneric" | "errNoFile" | "errTooLarge" | "errNotPdf" | "errEngine" | null
-  >(null);
-  const [result, setResult] = useState<{ url: string; blob: Blob; name: string; pages?: number } | null>(null);
+  const [errorKey, setErrorKey] = useState<ConversionError | null>(null);
+  const [result, setResult] = useState<(Output & { url: string }) | null>(null);
+  const [batch, setBatch] = useState<BatchEntry<Output, ConversionError>[] | null>(null);
+  const [batchIndex, setBatchIndex] = useState(0);
+  const [archive, setArchive] = useState<Blob | "error" | null>(null);
+  const batchBusy = isBatch && phase === "busy";
+  const completed = useMemo(() => batch?.flatMap(item => item.status === "done" ? [item.value] : []) ?? [], [batch]);
+  const [canSaveArchiveToDisk, setCanSaveArchiveToDisk] = useState(() => Boolean(getArchivePicker()));
+  const [writingArchive, setWritingArchive] = useState(false);
+  const archiveWriteRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setArchive(null);
+    if (completed.length < 2 || canSaveArchiveToDisk) return;
+    const controller = new AbortController();
+    void batchArchive(completed, controller.signal).then(
+      blob => { if (!controller.signal.aborted) setArchive(blob); },
+      () => { if (!controller.signal.aborted) setArchive("error"); },
+    );
+    return () => controller.abort();
+  }, [completed, canSaveArchiveToDisk]);
+
+  const downloadArchive = async () => {
+    if (archive instanceof Blob) {
+      saveAs(archive, BATCH_ARCHIVE_NAME);
+      return;
+    }
+    const picker = getArchivePicker();
+    if (!picker || archiveWriteRef.current) return;
+    const controller = new AbortController();
+    archiveWriteRef.current = controller;
+    setWritingArchive(true);
+    setArchive(null);
+    try {
+      // Must be called during the click, before any import or ZIP work.
+      const file = await picker({ suggestedName: BATCH_ARCHIVE_NAME, types: [{ accept: { "application/zip": [".zip"] } }] });
+      controller.signal.throwIfAborted();
+      await writeBatchArchive(completed, await file.createWritable(), controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (error instanceof DOMException && error.name === "SecurityError") setCanSaveArchiveToDisk(false);
+      else setArchive("error");
+    } finally {
+      if (archiveWriteRef.current === controller) {
+        archiveWriteRef.current = null;
+        setWritingArchive(false);
+      }
+    }
+  };
   const [notice, setNotice] = useState<string | null>(null);
 
   const [saved] = useState(loadPreferences);
@@ -167,6 +227,9 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   useEffect(
     () => () => {
       abortRef.current?.abort();
+      abortRef.current = null;
+      archiveWriteRef.current?.abort();
+      archiveWriteRef.current = null;
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
     },
     [],
@@ -174,30 +237,38 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
 
   const reset = useCallback(() => {
     // A replaced/removed file must also stop the conversion started for the old one.
-    abortRef.current?.abort();
+    const running = abortRef.current;
+    abortRef.current = null;
+    running?.abort();
+    archiveWriteRef.current?.abort();
+    archiveWriteRef.current = null;
+    setWritingArchive(false);
     if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
     setResult(null);
+    setBatch(null);
+    setArchive(null);
     setPhase("idle");
-    setPct(0);
+    setPageProgress(null);
     setEngine(null);
     setErrorKey(null);
     setNotice(null);
   }, []);
 
-  const handlePickFile = useCallback(
-    (picked: File) => {
-      setOriginal(picked);
+  const handlePickFiles = useCallback(
+    (picked: File[]) => {
+      if (!picked.length || batchBusy) return false;
+      setFiles(picked);
       if (original) setSplitConfig(reusableSplit);
       setHtmlSource(null);
       setDragOverBar(false);
       reset();
       return false; // prevent auto-upload; we process locally
     },
-    [original, reset],
+    [original, reset, batchBusy],
   );
 
   const handleRemoveFile = useCallback(() => {
-    setOriginal(null);
+    setFiles([]);
     setSplitConfig(reusableSplit);
     setHtmlSource(null);
     setDragOverBar(false);
@@ -209,10 +280,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       e.preventDefault();
       e.stopPropagation();
       setDragOverBar(false);
-      const dropped = e.dataTransfer?.files?.[0];
-      if (dropped) handlePickFile(dropped);
+      const dropped = Array.from(e.dataTransfer.files);
+      if (dropped.length) handlePickFiles(dropped);
     },
-    [handlePickFile],
+    [handlePickFiles],
   );
 
   const onCancel = useCallback(() => {
@@ -226,6 +297,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
    * be produced by settings other than the ones visible.
    */
   const changeSetting = (apply: () => void) => {
+    if (batchBusy) return;
     apply();
     if (phase === "busy") {
       abortNoticeRef.current = t("settingsChangedBusy");
@@ -243,71 +315,59 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   };
 
   const onConvert = useCallback(async () => {
-    const source = file;
+    if (abortRef.current || archiveWriteRef.current) return;
     const toHtml = toolTab === "html";
-    if (!source) {
+    if (!file) {
       setErrorKey("errNoFile");
       setPhase("error");
       return;
     }
-    if (toolTab === "split" && splitSkipError) {
-      return;
-    }
-    // 32-bit wasm heap is limited; reject oversized input before loading it in.
-    if (source.size > 100 * 1024 * 1024) {
-      setErrorKey("errTooLarge");
-      setPhase("error");
-      return;
-    }
+    if (toolTab === "split" && splitSkipError) return;
     const ac = new AbortController();
     abortRef.current = ac;
     abortNoticeRef.current = null;
-    // React to the click straight away: the button must not look inert while
-    // the file is being read, and a second click must not be able to start a
-    // second conversion before this one has even begun.
     setPhase("busy");
-    setPct(0);
+    setPageProgress(null);
+    setBatchIndex(0);
     setEngine(null);
     setErrorKey(null);
     setNotice(null);
-    try {
-      // Reject a file that is not a PDF before the engine is even started: the
-      // engine answers an unreadable document by retrying for ever, so the user
-      // would otherwise sit in front of a spinner that never ends.
+    setBatch(null);
+    setArchive(null);
+    const { inactiveParity, ...split } = splitConfig;
+    const suffix = toHtml ? (html.zip ? ".zip" : ".html") :
+      toolTab === "split" ? "-split.pdf" : device === "tablet" ? "-tablet.pdf" : "-mobile.pdf";
+    const used = new Set<string>();
+    const live = () => abortRef.current === ac && !ac.signal.aborted;
+    const convertOne = async (source: File, index: number): Promise<Output> => {
+      setBatchIndex(index);
+      setPageProgress(null);
+      setEngine(null);
+      // Read files serially and reject bad inputs before initializing any engine.
+      if (source.size > 100 * 1024 * 1024) throw new InputError("errTooLarge");
       const head = new Uint8Array(await source.slice(0, 1024).arrayBuffer());
       ac.signal.throwIfAborted();
-      if (!hasPdfHeader(head)) {
-        setErrorKey("errNotPdf");
-        setPhase("error");
-        return;
-      }
+      if (!hasPdfHeader(head)) throw new InputError("errNotPdf");
       const input = new Uint8Array(await source.arrayBuffer());
       ac.signal.throwIfAborted();
-      const { inactiveParity, ...split } = splitConfig;
+      let pages: number | undefined;
       const opts: ConvertOptions = {
-        layout: effectiveLayout,
-        device,
-        columns,
-        fontScale,
-        trimMargins,
+        layout: effectiveLayout, device, columns, fontScale, trimMargins,
         ...(toolTab === "split" ? { split } : {}),
         signal: ac.signal,
-        onEngineProgress: ({ loaded, total, source }) => setEngine({ loaded, total, source }),
-        onProgress: ({ page, total }) =>
-          setPct(total > 0 ? Math.min(99, Math.round((page / total) * 100)) : 0),
+        onEngineProgress: ({ loaded, total, source }) => { if (live()) setEngine({ loaded, total, source }); },
+        onProgress: ({ page, total }) => {
+          if (live() && total > 0 && page > 0) setPageProgress({ page: Math.min(page, total), total });
+        },
         onNotice: (code) => {
-          if (code === "noTextLayerFallback") setNotice(t("noticeNoTextLayer"));
+          if (!isBatch && live() && code === "noTextLayerFallback") setNotice(t("noticeNoTextLayer"));
         },
       };
       const base = source.name.replace(/\.pdf$/i, "");
-      let pages: number | undefined;
       const blob = toHtml
         ? await (await import("../engine/pdfToHtml.js")).pdfToHtml(
             input, html, base, t("htmlToc"), ac.signal,
-            (page, total) => {
-              pages = total;
-              opts.onProgress?.({ page, total });
-            },
+            (page, total) => { pages = total; opts.onProgress?.({ page, total }); },
             {
               label: t("htmlDisplay"), original: t("htmlDisplayOriginal"), dark: t("htmlDisplayDark"), grayscale: t("htmlDisplayGray"),
               navigation: { page: t("htmlReaderPage"), go: t("htmlReaderGo"), size: t("htmlReaderSize"),
@@ -316,56 +376,53 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
           )
         : new Blob([await convertFn(input, opts) as BlobPart], { type: "application/pdf" });
       ac.signal.throwIfAborted();
-      setPct(100);
-      const url = URL.createObjectURL(blob);
-      const suffix =
-        toHtml ? (html.zip ? ".zip" : ".html") :
-        toolTab === "split" ? "-split.pdf" : device === "tablet" ? "-tablet.pdf" : "-mobile.pdf";
-      const name = base + suffix;
-      // Re-converting (e.g. after tweaking a layout option) replaces the result;
-      // revoke the previous blob URL so it doesn't leak.
-      if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
-      setResult({ url, blob, name, pages });
-      setPhase("done");
-    } catch (e) {
-      if (abortRef.current !== ac) return;
-      if (ac.signal.aborted || (e instanceof DOMException && e.name === "AbortError")) {
-        // The worker died with its half-fetched engine, so nothing partial stuck.
-        const reason = abortNoticeRef.current;
-        abortNoticeRef.current = null;
-        setPhase("idle");
-        setNotice(reason ?? t("cancelled"));
-        return;
-      }
-      const msg = e instanceof Error ? e.message.toLowerCase() : "";
-      if (/password|encrypt/.test(msg)) setErrorKey("errEncrypted");
-      // The engine could not be brought up (no network, the host served the
-      // wrong bytes). The document is fine, so say so instead of asking for
-      // another file.
-      else if (/engine load failed|engine download failed|failed to fetch|networkerror/.test(msg))
-        setErrorKey("errEngine");
-      else setErrorKey("errGeneric");
-      setPhase("error");
-    } finally {
-      if (abortRef.current === ac) abortRef.current = null;
-    }
-  }, [file, toolTab, html, effectiveLayout, device, columns, fontScale, trimMargins, splitConfig, splitSkipError, convertFn, t]);
+      const name = isBatch ? uniqueBatchName((base || "PDF") + suffix, used) : base + suffix;
+      return { name, pages, blob };
+    };
 
-  // One status line while busy: engine bytes first (they dominate a first run),
-  // then page progress.
-  const statusLine =
-    pct > 0
-      ? formatMessage(t("convertingPct"), { pct })
-      : !engine
-        ? `${t("converting")}…`
-        : engine.source === "cache"
-          ? t("engineReadyFromCache")
-          : engine.total > engine.loaded
-            ? formatMessage(t("loadingEngineProgress"), {
-                loaded: fmtMB(engine.loaded),
-                total: fmtMB(engine.total),
-              })
-            : formatMessage(t("loadingEngineLoaded"), { loaded: fmtMB(engine.loaded) });
+    try {
+      if (isBatch) {
+        const entries = await runBatch(files, ac.signal, convertOne, classifyError);
+        if (abortRef.current !== ac) return;
+        setBatch(entries);
+        if (ac.signal.aborted) setNotice(abortNoticeRef.current ?? t("cancelled"));
+        setPhase("done");
+      } else {
+        const output = await convertOne(file, 0);
+        if (!live()) return;
+        if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
+        setResult({ ...output, url: URL.createObjectURL(output.blob) });
+        setPhase("done");
+      }
+    } catch (error) {
+      if (abortRef.current !== ac) return;
+      if (ac.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
+        setPhase("idle");
+        setNotice(abortNoticeRef.current ?? t("cancelled"));
+      } else {
+        setErrorKey(classifyError(error));
+        setPhase("error");
+      }
+    } finally {
+      if (abortRef.current === ac) {
+        abortRef.current = null;
+        abortNoticeRef.current = null;
+      }
+    }
+  }, [file, files, isBatch, toolTab, html, effectiveLayout, device, columns, fontScale, trimMargins, splitConfig, splitSkipError, convertFn, t]);
+
+  // Only report progress the selected engine has actually emitted.
+  const statusLine = pageProgress
+    ? t("converting")
+    : !engine
+      ? t("preparingConversion")
+      : engine.source === "cache"
+        ? t("engineReadyFromCache")
+        : engine.total > 0 && engine.loaded <= engine.total
+          ? formatMessage(t("loadingEngineProgress"), {
+              loaded: fmtMB(engine.loaded), total: fmtMB(engine.total),
+            })
+          : formatMessage(t("loadingEngineLoaded"), { loaded: fmtMB(engine.loaded) });
 
   return (
     <Card variant="borderless" className="rp-converter">
@@ -384,10 +441,9 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
             <Upload.Dragger
               className="rp-dragger"
               accept="application/pdf,.pdf"
-              multiple={false}
-              maxCount={1}
+              multiple
               showUploadList={false}
-              beforeUpload={(f) => handlePickFile(f as unknown as File)}
+              beforeUpload={(f, picked) => f === picked[0] ? handlePickFiles(picked) : false}
             >
               <div className="rp-drop-inner">
                 <ModeDiagram kind="dropzone" />
@@ -395,7 +451,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                   <p className="ant-upload-text">{t("dragHint")}</p>
                   <p className="ant-upload-hint">{t("dragHintSub")}</p>
                 </div>
-                <span className="rp-pick-file"><UploadOutlined />{t("choosePdf")}</span>
+                <span className="rp-pick-file"><UploadOutlined />{t("choosePdfs")}</span>
               </div>
             </Upload.Dragger>
           ) : (
@@ -404,7 +460,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
               data-testid="active-file-bar"
               onDragOver={(e) => {
                 e.preventDefault();
-                setDragOverBar(true);
+                if (!batchBusy) setDragOverBar(true);
               }}
               onDragLeave={() => setDragOverBar(false)}
               onDrop={handleFileBarDrop}
@@ -414,10 +470,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                   <FilePdfOutlined />
                 </span>
                 <span className="rp-file-name" dir="ltr" title={file.name}>
-                  {file.name}
+                  {isBatch ? `${files.length} PDF` : file.name}
                 </span>
                 <span className="rp-file-size" dir="ltr">
-                  {fmtFileSize(file.size)}
+                  {fmtFileSize(isBatch ? files.reduce((bytes, f) => bytes + f.size, 0) : file.size)}
                 </span>
               </div>
               <div className="rp-file-actions">
@@ -430,13 +486,13 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                 )}
                 <Upload
                   accept="application/pdf,.pdf"
-                  multiple={false}
-                  maxCount={1}
+                  multiple
+                  disabled={batchBusy}
                   showUploadList={false}
-                  beforeUpload={(f) => handlePickFile(f as unknown as File)}
+                  beforeUpload={(f, picked) => f === picked[0] ? handlePickFiles(picked) : false}
                 >
                   <Button size="small" icon={<SwapOutlined />}>
-                    {t("replaceFile")}
+                    {t(isBatch ? "batchReplace" : "replaceFile")}
                   </Button>
                 </Upload>
                 <Button
@@ -444,15 +500,22 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                   type="text"
                   danger
                   icon={<DeleteOutlined />}
+                  disabled={batchBusy}
                   onClick={handleRemoveFile}
                 >
-                  {t("removeFile")}
+                  {t(isBatch ? "batchRemove" : "removeFile")}
                 </Button>
               </div>
             </div>
           )}
         </div>
 
+        {isBatch && <details className="rp-batch-files">
+          <summary>{t("batchHint")}</summary>
+          <ol>{files.map((item, index) => <li key={index}><bdi>{item.name}</bdi></li>)}</ol>
+        </details>}
+
+        <ConfigProvider componentDisabled={batchBusy}>
         <Tabs
           className="rp-mode-tabs"
           destroyOnHidden
@@ -588,53 +651,87 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
             },
           ]}
         />
+        </ConfigProvider>
 
-        <div data-testid="convert-btn" className="rp-cta-wrap" hidden={!file}>
-          <Button
-            type={phase === "done" ? "default" : "primary"}
-            size="large"
-            block
-            icon={toolTab === "html" ? (html.zip ? <FileZipOutlined /> : <FileTextOutlined />)
-              : toolTab === "split" ? <ScissorOutlined /> : device === "tablet" ? <TabletOutlined /> : <MobileOutlined />}
-            loading={phase === "busy"}
-            onClick={() => onConvert()}
-            disabled={!file || splitSkipError}
-          >
-            {phase === "busy"
-              ? `${t("converting")}…`
-              : toolTab === "html"
-                ? formatMessage(t("htmlExport"), { format: htmlFormat })
-              : toolTab === "split"
-                ? t("splitConvert")
-                : device === "tablet"
-                  ? t("convertTablet")
-                  : t("convert")}
-          </Button>
-        </div>
-
-        {phase === "busy" && (
-          <div className="rp-busy-card">
-            <div className="rp-busy-row">
-              <Typography.Text type="secondary" data-testid="status-line">
-                {statusLine}
-              </Typography.Text>
-              <div data-testid="cancel-btn">
-                <Button size="small" onClick={onCancel}>
-                  {t("cancel")}
-                </Button>
-              </div>
-            </div>
-            {/* The bar counts pages, so it stays hidden until the first page
-                lands — a 0% bar next to a download counter reads as stuck. */}
-            {pct > 0 && <Progress percent={pct} status="active" />}
+        <div className="rp-run-slot" hidden={!file}>
+          <div data-testid="convert-btn" className="rp-cta-wrap" hidden={!file || phase === "busy"}>
+            <Button
+              type={phase === "done" ? "default" : "primary"}
+              size="large"
+              block
+              icon={toolTab === "html" ? (html.zip ? <FileZipOutlined /> : <FileTextOutlined />)
+                : toolTab === "split" ? <ScissorOutlined /> : device === "tablet" ? <TabletOutlined /> : <MobileOutlined />}
+              onClick={() => onConvert()}
+              disabled={!file || splitSkipError || writingArchive}
+            >
+              {isBatch ? t("batchStart")
+                : toolTab === "html"
+                  ? formatMessage(t("htmlExport"), { format: htmlFormat })
+                : toolTab === "split"
+                  ? t("splitConvert")
+                  : device === "tablet"
+                    ? t("convertTablet")
+                    : t("convert")}
+            </Button>
           </div>
-        )}
+
+          {phase === "busy" && (
+            <div className="rp-busy-card">
+              <div className="rp-busy-row">
+                <div className="rp-busy-status" data-testid="status-line" role="status">
+                  {isBatch && (
+                    <div className="rp-busy-file">
+                      <bdi>{batchIndex + 1}/{files.length}</bdi> · <bdi>{files[batchIndex]?.name}</bdi>
+                    </div>
+                  )}
+                  <div className={isBatch ? "rp-busy-detail" : undefined}>
+                    {statusLine}
+                    {pageProgress && <> · {t("htmlPages")} <bdi>{pageProgress.page}/{pageProgress.total}</bdi></>}
+                  </div>
+                </div>
+                <div data-testid="cancel-btn">
+                  <Button size="small" onClick={onCancel}>{t("cancel")}</Button>
+                </div>
+              </div>
+              {pageProgress && (
+                <progress className="rp-page-progress" aria-label={t("htmlPages")}
+                  value={pageProgress.page} max={pageProgress.total} />
+              )}
+            </div>
+          )}
+        </div>
 
         {phase === "error" && errorKey && (
           <Alert type="error" showIcon title={t(errorKey)} />
         )}
 
         {notice && phase !== "busy" && <Alert type="info" showIcon title={notice} />}
+
+        {phase === "done" && batch && (
+          <section className="rp-result-card rp-batch-results" aria-label={t("resultTitle")}>
+            <div className="rp-result-head">
+              <div role="status"><strong>{t("resultTitle")}</strong> · <bdi>{completed.length}/{batch.length}</bdi></div>
+              {completed.length > 1 && (canSaveArchiveToDisk || archive instanceof Blob) && (
+                <Button type="primary" disabled={writingArchive} icon={<DownloadOutlined />} onClick={() => void downloadArchive()}>
+                  {formatMessage(t("htmlDownload"), { format: "ZIP" })}
+                </Button>
+              )}
+            </div>
+            {completed.length > 1 && (archive === "error" || writingArchive ||
+              (!canSaveArchiveToDisk && archive === null)) && <p className="rp-note" role="status">
+              {archive === "error" ? t("batchArchiveError") : t("batchPreparing")}
+            </p>}
+            <ul>
+              {batch.map((item, index) => <li key={index}>
+                <bdi title={item.file.name}>{item.file.name}</bdi>
+                {item.status === "done" ? (
+                  <Button size="small" icon={<DownloadOutlined />} title={item.value.name}
+                    onClick={() => saveAs(item.value.blob, item.value.name)}>{t("download")}</Button>
+                ) : <span>{item.status === "skipped" ? t("batchSkipped") : t(item.error)}</span>}
+              </li>)}
+            </ul>
+          </section>
+        )}
 
         {phase === "done" && result && (
           <div className="rp-result-card">
