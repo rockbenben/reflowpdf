@@ -81,18 +81,43 @@ describe.skipIf(!chrome)("offline reader in Chrome", () => {
     const writer = htmlWriter({ zip: false, bookmarks: false, format: "jpeg", width: 800, quality: 50 },
       "Book", "", "Contents", undefined, { pageCount: 6, id: "languages" }, await readerLanguages("en"));
     await writeFile(join(dir, "languages.html"), await writer.finish().text());
-    const page = await browser.newPage({ viewport: { width: 320, height: 720 }, offline: true });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, offline: true });
     try {
       await page.goto(pathToFileURL(join(dir, "languages.html")).href);
+      // Desktop toolbar alignment and divider
+      const desktopLayout = await page.evaluate(() => {
+        const displayHeading = document.querySelector("#display-mode .reader-group-heading")!;
+        const langGroup = document.querySelector(".reader-language")!;
+        const langHeading = langGroup.querySelector(".reader-group-heading")!;
+        return {
+          topDelta: Math.abs(displayHeading.getBoundingClientRect().top - langHeading.getBoundingClientRect().top),
+          borderStartWidth: parseFloat(getComputedStyle(langGroup).borderInlineStartWidth),
+        };
+      });
+      expect(desktopLayout.topDelta).toBeLessThanOrEqual(1);
+      expect(desktopLayout.borderStartWidth).toBe(1);
+
       const selector = page.getByRole("combobox", { name: "Select language" });
       expect(await selector.locator("option").count()).toBe(19);
       await selector.selectOption("ar");
       expect(await page.locator("html").getAttribute("dir")).toBe("rtl");
       expect(await page.locator('[data-reader-text="display"]').textContent()).toBe("العرض");
-      const bounds = await page.locator("#reader-tools").boundingBox();
-      expect(bounds!.x).toBeGreaterThanOrEqual(0);
-      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
-      await page.locator("#reader-language").selectOption("ja");
+
+      // Persists across reload under real CSP on file://
+      await page.reload();
+      expect(await page.locator("html").getAttribute("lang")).toBe("ar");
+      expect(await page.locator("html").getAttribute("dir")).toBe("rtl");
+      expect(await page.locator("#reader-language").inputValue()).toBe("ar");
+
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 720 });
+        for (const lang of ["ar", "id", "pt-BR", "ja"]) {
+          await page.locator("#reader-language").selectOption(lang);
+          const bounds = await page.locator("#reader-tools").boundingBox();
+          expect(bounds!.x).toBeGreaterThanOrEqual(0);
+          expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+        }
+      }
       expect(await page.locator('[data-reader-text="display"]').textContent()).toBe("表示");
     } finally {
       await page.close();

@@ -22,6 +22,8 @@ it("switches an exported reader between 19 locales without touching the PDF or i
   const script = [...doc.scripts].find(item => item.text.includes("readerLanguages"))!.text;
   expect(doc.querySelector('meta[http-equiv="Content-Security-Policy"]')!.getAttribute("content"))
     .toContain("sha256-" + createHash("sha256").update(script).digest("base64"));
+  expect(markup.indexOf(script)).toBeGreaterThan(markup.indexOf('class="top"'));
+  expect(markup.indexOf(script)).toBeLessThan(markup.indexOf('<main id="reader-pages">'));
   runInNewContext(script, { document: doc });
   select.value = "ar";
   select.dispatchEvent(new Event("change"));
@@ -36,4 +38,23 @@ it("switches an exported reader between 19 locales without touching the PDF or i
   select.dispatchEvent(new Event("change"));
   expect(doc.documentElement.dir).toBe("ltr");
   expect(doc.querySelector('[data-reader-text="display"]')!.textContent).toBe("表示");
+
+  // Saves and restores the selected language when localStorage is available, updating TOC & back-to-top immediately.
+  const store = new Map<string, string>();
+  const localStorage = { getItem: store.get.bind(store), setItem: store.set.bind(store) };
+  const docA = new DOMParser().parseFromString(markup, "text/html");
+  const selectA = docA.querySelector<HTMLSelectElement>("#reader-language")!;
+  runInNewContext(script, { document: docA, localStorage });
+  selectA.value = "ar";
+  selectA.dispatchEvent(new Event("change"));
+  expect(store.get("reflowpdf-reader-language")).toBe("ar");
+
+  const docB = new DOMParser().parseFromString(markup, "text/html");
+  runInNewContext(script, { document: docB, localStorage });
+  expect(docB.documentElement.lang).toBe("ar");
+  expect(docB.documentElement.dir).toBe("rtl");
+  expect(docB.querySelector<HTMLSelectElement>("#reader-language")!.value).toBe("ar");
+  const arLabels = languages.options.find(item => item.lang === "ar")!.labels;
+  expect(docB.querySelector("#toc")!.getAttribute("aria-label")).toBe(arLabels.toc);
+  expect(docB.querySelector(".top")!.getAttribute("aria-label")).toBe(arLabels.page + " 1");
 });

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument, PDFName, PDFString } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { countHtmlPages } from "./htmlPageRange.js";
 import { htmlWriter, outlineHtml } from "./pdfToHtml.js";
 
 describe("HTML export", () => {
@@ -143,6 +144,16 @@ describe("HTML export", () => {
       expect(html).toContain("'sha256-" + createHash("sha256").update(script).digest("base64") + "'");
     }
     expect(html).not.toMatch(/script-src [^"]*unsafe-inline/);
+  });
+
+  it("counts unique pages across overlapping and huge ranges without expanding them", () => {
+    expect(countHtmlPages("")).toBeNull();
+    expect(countHtmlPages("   ")).toBeNull();
+    expect(countHtmlPages("20-10")).toBeNull();
+    expect(countHtmlPages("1,,2")).toBeNull();
+    expect(countHtmlPages("10–20, 15-22, 25")).toBe(14);
+    expect(countHtmlPages("1-3, 4-5")).toBe(5);
+    expect(countHtmlPages("1-10000000")).toBe(10_000_000);
   });
 
   it("keeps narrow bookmarks inline until the reader enables the drawer", async () => {

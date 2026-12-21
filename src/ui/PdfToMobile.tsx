@@ -724,6 +724,7 @@ export function PdfToMobile({ messages = zh, locale, convert, engineConfig, show
                 </span>
               ),
               children: <HtmlSettings value={html} messages={messages} disabled={batchBusy}
+                rangeError={phase === "error" && errorKey === "htmlRangeError"}
                 onChange={(next) => changeSetting(() => setHtml(next))} />,
             },
           ]}

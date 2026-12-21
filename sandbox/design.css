@@ -759,7 +759,6 @@ body {
 
 .rp-layout-head,
 .rp-device,
-.rp-html-footer,
 .rp-switch,
 .rp-setting-row {
   display: flex;
@@ -768,8 +767,7 @@ body {
   min-width: 0;
 }
 
-.rp-layout-head,
-.rp-html-footer {
+.rp-layout-head {
   justify-content: space-between;
   flex-wrap: wrap;
 }
@@ -804,9 +802,53 @@ body {
   gap: 7px;
 }
 
-.rp-setting > span:first-child {
+.rp-setting > span:first-child,
+.rp-setting > label:first-child,
+.rp-setting-head > label,
+.rp-setting-head > span:first-child {
   font-weight: 600;
   font-size: 14px;
+  color: var(--graphite);
+}
+
+.rp-setting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.rp-range-count {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  background: var(--lens-soft);
+  color: var(--lens);
+  white-space: nowrap;
+  flex: none;
+}
+
+.rp-range-input,
+.rp-range-input input {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-note.is-error {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--reticle) !important;
+  font-weight: 500;
+}
+
+.rp-note.is-error .anticon {
+  margin-top: 3px;
+  flex: none;
 }
 
 .rp-setting-row > :first-child { flex: 1; min-width: 0; }
@@ -850,7 +892,18 @@ body {
   opacity: 0.55;
   pointer-events: none;
 }
-.rp-html-footer { padding-top: 16px; border-top: 1px solid var(--line-2); }
+.rp-html-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-2);
+}
+.rp-html-bookmarks {
+  min-height: 40px;
+  margin-top: 29px;
+}
 .rp-switch { cursor: pointer; font-size: 14px; }
 
 .rp-device .ant-segmented,
@@ -873,7 +926,8 @@ body {
 .rp-device .ant-segmented-group { align-items: stretch; }
 
 @container converter (width < 700px) {
-  .rp-html-grid, .rp-reflow-knobs { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .rp-html-grid, .rp-html-footer, .rp-reflow-knobs { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .rp-html-bookmarks { min-height: 0; margin-top: 0; }
   .rp-layout-head { flex-direction: column-reverse; align-items: stretch; }
   .rp-device { justify-content: space-between; }
   .rp-setting-row { gap: 6px; }

@@ -211,13 +211,27 @@ describe("PdfToMobile", () => {
     const run = screen.getByTestId("convert-btn").querySelector("button")!;
     fireEvent.change(range, { target: { value: "20–10" } });
     expect(run.disabled).toBe(true);
-    expect(screen.getByText(zh.htmlRangeError)).toBeTruthy();
+    const errorNote = screen.getByRole("alert");
+    expect(errorNote.textContent).toContain(zh.htmlRangeError);
+    expect(screen.queryByText(`${zh.htmlPages} 11`)).toBeNull();
     fireEvent.change(range, { target: { value: "10–20" } });
     expect(run.disabled).toBe(false);
+    expect(screen.getByText(`${zh.htmlPages} 11`)).toBeTruthy();
     fireEvent.click(run);
     await screen.findByTestId("download-btn");
     expect(exportHtml.mock.calls[0][1]).toMatchObject({ pageRange: "10–20" });
     expect(window.localStorage.getItem("reflowpdf.settings.v1")).not.toContain("10–20");
+
+    // Export-time out-of-bounds error marks the input aria-invalid without duplicating hint text.
+    const { HtmlPageRangeError } = await import("../engine/htmlPageRange.js");
+    exportHtml.mockReset().mockRejectedValueOnce(new HtmlPageRangeError());
+    fireEvent.click(run);
+    await waitFor(() => expect(range.getAttribute("aria-invalid")).toBe("true"));
+    expect(screen.getByRole("alert").textContent).toContain(zh.htmlRangeError);
+    expect(document.getElementById(range.getAttribute("aria-describedby")!)!.textContent).toBe(zh.htmlRangeHint);
+
+    fireEvent.change(range, { target: { value: "" } });
+    expect(screen.queryByText(`${zh.htmlPages} 11`)).toBeNull();
   });
 
   it("exports HTML with defaults, then replaces its preview with a ZIP download", async () => {

@@ -1,6 +1,7 @@
+import { useId } from "react";
 import { Input, InputNumber, Segmented, Slider, Switch, Typography } from "antd";
-import { FileTextOutlined, FileZipOutlined } from "@ant-design/icons";
-import { validHtmlPageRange } from "../engine/htmlPageRange.js";
+import { ExclamationCircleFilled, FileTextOutlined, FileZipOutlined } from "@ant-design/icons";
+import { countHtmlPages, validHtmlPageRange } from "../engine/htmlPageRange.js";
 import type { HtmlOptions } from "../engine/pdfToHtml.js";
 import type { Messages } from "./messages.js";
 
@@ -8,13 +9,19 @@ export const defaultHtml: HtmlOptions = {
   format: "avif", width: 1200, quality: 50, bookmarks: true, zip: false,
 };
 
-export function HtmlSettings({ value, messages: m, disabled = false, onChange }: {
+export function HtmlSettings({ value, messages: m, disabled = false, rangeError = false, onChange }: {
   value: HtmlOptions;
   messages: Messages;
   disabled?: boolean;
+  rangeError?: boolean;
   onChange: (opts: HtmlOptions) => void;
 }) {
+  const id = useId();
+  const rangeId = `${id}-range`;
+  const hintId = `${id}-range-hint`;
   const rangeValid = validHtmlPageRange(value.pageRange ?? "");
+  const selectedPages = rangeValid ? countHtmlPages(value.pageRange ?? "") : null;
+  const inputInvalid = !rangeValid || rangeError;
   const update = (patch: Partial<HtmlOptions>) => onChange({ ...value, ...patch });
   const presets = [[40, m.htmlSmall], [50, m.htmlBalanced], [65, m.htmlSharp]] as const;
   return (
@@ -67,18 +74,45 @@ export function HtmlSettings({ value, messages: m, disabled = false, onChange }:
           <span className="rp-note">{m.htmlZipHint} {value.zip && m.htmlUnzip}</span>
         </div>
       </div>
-      <div className="rp-setting">
-        <label htmlFor="rp-html-page-range">{m.htmlPageRange}</label>
-        <Input id="rp-html-page-range" value={value.pageRange ?? ""} disabled={disabled}
-          dir="ltr" placeholder="10–20" aria-invalid={!rangeValid}
-          aria-describedby="rp-html-range-hint" status={rangeValid ? undefined : "error"}
-          onChange={(event) => update({ pageRange: event.target.value })} />
-        <span id="rp-html-range-hint" className="rp-note">{rangeValid ? m.htmlRangeHint : m.htmlRangeError}</span>
-      </div>
       <div className="rp-html-footer">
-        <label className="rp-switch">
+        <div className="rp-setting rp-html-range">
+          <div className="rp-setting-head">
+            <label htmlFor={rangeId}>{m.htmlPageRange}</label>
+            {selectedPages !== null && (
+              <span className="rp-range-count" dir="ltr">
+                {m.htmlPages} {selectedPages}
+              </span>
+            )}
+          </div>
+          <Input
+            id={rangeId}
+            className="rp-range-input"
+            value={value.pageRange ?? ""}
+            disabled={disabled}
+            allowClear
+            dir="ltr"
+            placeholder="10-20"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-invalid={inputInvalid}
+            aria-describedby={hintId}
+            status={inputInvalid ? "error" : undefined}
+            onChange={(event) => update({ pageRange: event.target.value })}
+          />
+          <span
+            id={hintId}
+            className={`rp-note${!rangeValid ? " is-error" : ""}`}
+            role={!rangeValid ? "alert" : undefined}
+          >
+            {!rangeValid && <ExclamationCircleFilled aria-hidden="true" />}
+            <span>{rangeValid ? m.htmlRangeHint : m.htmlRangeError}</span>
+          </span>
+        </div>
+        <label className="rp-switch rp-html-bookmarks">
           <Switch checked={value.bookmarks} aria-label={m.htmlBookmarks} onChange={(bookmarks) => update({ bookmarks })} />
-          {m.htmlBookmarks}
+          <span>{m.htmlBookmarks}</span>
         </label>
       </div>
     </div>

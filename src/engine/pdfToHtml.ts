@@ -81,8 +81,8 @@ const defaultNavigation = { page: "Page", go: "Go", size: "Page size", fit: "Fit
 const DISPLAY_SCRIPT = "(()=>{const group=document.getElementById('display-mode'),modes=Array.from(group.querySelectorAll('input')),key='reflowpdf-reader-display';try{const mode=modes.find(input=>input.value===localStorage.getItem(key));if(mode)mode.checked=true}catch{}group.addEventListener('change',event=>{const mode=event.target;if(!modes.includes(mode)||!mode.checked)return;try{localStorage.setItem(key,mode.value)}catch{}})})();";
 const DISPLAY_SCRIPT_HASH = "sha256-s2Bz0eyUmJQyhKYlgH8O3QO8X/Iztn6mL3BQEFCt59E=";
 
-const LANGUAGE_SCRIPT = "(()=>{const select=document.getElementById('reader-language'),data=JSON.parse(select.dataset.readerLanguages),root=document.documentElement;root.classList.add('reader-language-ready');select.addEventListener('change',()=>{const entry=data.find(item=>item.lang===select.value);if(!entry)return;root.lang=entry.lang;root.dir=entry.dir;for(const node of document.querySelectorAll('[data-reader-text]'))node.textContent=entry.labels[node.dataset.readerText];for(const node of document.querySelectorAll('[data-reader-label]'))node.setAttribute('aria-label',entry.labels[node.dataset.readerLabel]+(node.dataset.readerLabel==='page'?' 1':''));})})();";
-const LANGUAGE_SCRIPT_HASH = "sha256-IcrZXPG/MqfBe1O2z7BypjiHuIEtenIBG7qyt2i2eHk=";
+const LANGUAGE_SCRIPT = "(()=>{const select=document.getElementById('reader-language'),data=JSON.parse(select.dataset.readerLanguages),root=document.documentElement,key='reflowpdf-reader-language';root.classList.add('reader-language-ready');function apply(lang){const entry=data.find(item=>item.lang===lang);if(!entry)return false;select.value=entry.lang;root.lang=entry.lang;root.dir=entry.dir;for(const node of document.querySelectorAll('[data-reader-text]'))node.textContent=entry.labels[node.dataset.readerText];for(const node of document.querySelectorAll('[data-reader-label]'))node.setAttribute('aria-label',entry.labels[node.dataset.readerLabel]+(node.dataset.readerLabel==='page'?' 1':''));return true;}try{const saved=localStorage.getItem(key);if(saved&&saved!==select.value)apply(saved)}catch{}select.addEventListener('change',()=>{if(apply(select.value))try{localStorage.setItem(key,select.value)}catch{}});})();";
+const LANGUAGE_SCRIPT_HASH = "sha256-c/y4SUSuzNFMXKtoexs1bod2Mk3tf3AgRgkF5dXIauw=";
 
 export function htmlWriter(
   opts: HtmlOptions, title: string, toc: string, tocLabel: string, display = defaultDisplayLabels,
@@ -179,12 +179,16 @@ html.drawer-ready:has(#toc-open:checked) .reader-tools{transform:none}
 .reader-group-heading{display:block;max-width:100%;box-sizing:border-box;margin-block:0 5px;padding-inline:.4rem;color:var(--reader-muted,#55626e);font-size:.6875rem;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
 .display-options{display:flex;gap:2px;padding:3px;border-radius:.6rem;background:var(--reader-track,#eef2f6);font-size:.8125rem;line-height:1.25}
 @container reader-page (min-width:44rem){
-  #reader-size,.reader-jump{border-inline-start:1px solid var(--reader-frame,#dce3ea);padding-inline-start:.625rem}
+  #reader-size,.reader-jump,.reader-language{border-inline-start:1px solid var(--reader-frame,#dce3ea);padding-inline-start:.625rem}
 }
 @container reader-page (max-width:43.99rem){
   .reader-group-heading{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .reader-tools{width:calc(100% - 1rem);margin-inline:auto;align-items:center;justify-content:space-between;padding:6px 8px;column-gap:.35rem;row-gap:.35rem}
-  .display-options,.reader-jump-controls{font-size:.75rem}
+  .display-options,.reader-jump-controls,.reader-language select{font-size:.75rem}
+  .reader-language-controls{min-height:34px}
+  .reader-language select{padding-inline:1.5rem 1.35rem}
+  .reader-language-icon{inset-inline-start:.4rem}
+  .reader-language-caret{inset-inline-end:.35rem}
   .display label span{padding:.2rem .42rem}
   .toc-toggle{align-self:center;margin-inline-end:0}
   .toc-toggle>span{min-height:34px;padding:.2rem .5rem;font-size:.75rem;gap:.25rem}
@@ -193,12 +197,19 @@ html.drawer-ready:has(#toc-open:checked) .reader-tools{transform:none}
 .display label span{box-sizing:border-box;display:grid;place-items:center;min-height:34px;min-width:min(36px,100%);padding:.25rem .6rem;text-align:center;overflow-wrap:anywhere;border:1px solid transparent;border-radius:.45rem;cursor:pointer;color:var(--reader-text,#111820)}
 .display label:hover span{background:var(--reader-hover,#e5ecf4)}
 .display input:checked+span{color:var(--reader-active-text,#12519c);background:var(--reader-active,#ebf3fc);font-weight:650;box-shadow:0 1px 2px rgba(17,24,32,.08)}
-.display input:focus-visible+span,.reader-jump :focus-visible{outline:2px solid var(--reader-link,#1664c0);outline-offset:-2px}
-@media(forced-colors:active){.display input:checked+span{border-color:Highlight;color:HighlightText;background:Highlight;forced-color-adjust:none}}
+.display input:focus-visible+span,.reader-jump :focus-visible,.reader-language select:focus-visible{outline:2px solid var(--reader-link,#1664c0);outline-offset:-2px}
+.reader-language select:focus-visible{border-color:var(--reader-link,#1664c0)}
+@media(forced-colors:active){.display input:checked+span{border-color:Highlight;color:HighlightText;background:Highlight;forced-color-adjust:none}.reader-language select{border-color:ButtonBorder}.reader-language-icon,.reader-language-caret{color:ButtonText}}
 .reader-language{min-width:0;max-width:100%;display:none}
 html.reader-language-ready .reader-language{display:grid}
-.reader-language select{box-sizing:border-box;min-height:34px;max-width:100%;border:1px solid var(--reader-frame,#dce3ea);border-radius:.45rem;background:var(--reader-surface,#fff);color:inherit;font:inherit;font-size:.8125rem;padding-inline:.45rem}
-@media(pointer:coarse){.reader-language select{min-height:44px}}
+.reader-language-controls{display:flex;align-items:center;min-height:40px;max-width:100%}
+.reader-language-box{position:relative;display:inline-flex;align-items:center;max-width:100%;min-width:0}
+.reader-language-icon,.reader-language-caret{position:absolute;pointer-events:none;color:var(--reader-muted,#55626e)}
+.reader-language-icon{inset-inline-start:.5rem}
+.reader-language-caret{inset-inline-end:.45rem}
+.reader-language select{appearance:none;-webkit-appearance:none;field-sizing:content;box-sizing:border-box;min-height:34px;max-width:100%;border:1px solid var(--reader-frame,#dce3ea);border-radius:.45rem;background:var(--reader-surface,#fff);color:var(--reader-text,#111820);font:inherit;font-size:.8125rem;font-weight:500;line-height:1.25;padding:.2rem 1.55rem .2rem 1.7rem;padding-inline:1.7rem 1.55rem;cursor:pointer;text-overflow:ellipsis}
+.reader-language select:hover{background:var(--reader-hover,#e5ecf4)}
+.reader-language option{background:var(--reader-surface,#fff);color:var(--reader-text,#111820)}
 .reader-jump:not([hidden]){display:grid}
 .reader-jump-controls{display:flex;align-items:center;gap:.35rem;font-size:.8125rem;white-space:nowrap;min-height:40px}
 .reader-jump input,.reader-jump button{box-sizing:border-box;min-height:34px;border-radius:.45rem;font:inherit;color:inherit}
@@ -210,15 +221,15 @@ html.reader-language-ready .reader-language{display:grid}
 .reader-jump button:hover{filter:brightness(.96)}
 .reader-jump [dir=ltr]{font-variant-numeric:tabular-nums;color:var(--reader-muted,#55626e)}
 @media(pointer:coarse){
-  .display label span,.reader-jump input,.reader-jump button,.toc-close{min-height:44px}
+  .display label span,.reader-jump input,.reader-jump button,.reader-language select,.toc-close{min-height:44px}
   .toc-close{min-width:44px}
   .toc-toggle>span,.toc-wide-toggle>span{min-height:50px}
-  .reader-jump-controls{min-height:50px}
+  .reader-jump-controls,.reader-language-controls{min-height:50px}
   .reader-jump button{min-width:44px}
 }
 @media(prefers-reduced-motion:no-preference){
   .reader-tools{transition:transform .2s ease}
-  .display label span,.reader-jump button,nav a,.top,.toc-toggle>span,.toc-wide-toggle>span,.toc-close{transition:background-color .15s ease,color .15s ease,filter .15s ease}
+  .display label span,.reader-jump button,.reader-language select,nav a,.top,.toc-toggle>span,.toc-wide-toggle>span,.toc-close{transition:background-color .15s ease,color .15s ease,filter .15s ease}
 }
 @media(max-width:380px){
   .reader-tools{column-gap:.35rem;padding:6px 8px}
@@ -255,13 +266,18 @@ ${book ? `<fieldset class="display" id="reader-size" dir="auto"><legend class="r
 <span dir="ltr">/ ${book.pageCount}</span><button data-reader-text="go">${escapeHtml(labels.go)}</button></div></form>` : ""}
 ${languageOptions ? `<label class="reader-language">
 <span class="reader-group-heading" data-reader-text="language">${escapeHtml(initialLanguage!.labels.language)}</span>
+<span class="reader-language-controls"><span class="reader-language-box">
+<svg class="reader-language-icon" aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5a8.5 8.5 0 0 1 0 11M8 2.5a8.5 8.5 0 0 0 0 11"/></svg>
 <select id="reader-language" data-reader-languages="${escapeHtml(JSON.stringify(languageOptions))}" dir="auto">
 ${languageOptions.map(item => `<option value="${escapeHtml(item.lang)}" lang="${escapeHtml(item.lang)}"${item === initialLanguage ? " selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
-</select></label>` : ""}
-</div><script>${DISPLAY_SCRIPT}</script>${languageOptions ? `<script>${LANGUAGE_SCRIPT}</script>` : ""}`);
+</select>
+<svg class="reader-language-caret" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>
+</span></span></label>` : ""}
+</div><script>${DISPLAY_SCRIPT}</script>`);
   if (toc) html.push(`<label id="toc-backdrop" class="toc-backdrop" for="toc-open" aria-hidden="true"></label>
 <nav id="toc"${languageOptions ? ' data-reader-label="toc"' : ""} aria-label="${escapeHtml(tocLabel)}"><div class="toc-head"><strong${languageOptions ? ' data-reader-text="toc"' : ""}>${escapeHtml(tocLabel)}</strong><label class="toc-close" for="toc-open" aria-label="×">×</label></div>${toc}</nav>
 <a class="top" href="#reader-top"${languageOptions ? ' data-reader-label="page"' : ""} aria-label="${escapeHtml(labels.page)} 1">↑</a>`);
+  if (languageOptions) html.push(`<script>${LANGUAGE_SCRIPT}</script>`);
   html.push('<main id="reader-pages">');
   return {
     async page(n: number, height: number, bytes: ArrayBuffer) {
