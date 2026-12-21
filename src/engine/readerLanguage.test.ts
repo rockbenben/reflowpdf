@@ -30,7 +30,13 @@ it("switches an exported reader between 19 locales without touching the PDF or i
   expect(doc.documentElement.dir).toBe("rtl");
   expect(doc.documentElement.lang).toBe("ar");
   expect(doc.querySelector('[data-reader-text="display"]')!.textContent).toBe("العرض");
-  expect(doc.querySelector("#toc")!.getAttribute("aria-label")).toBe(languages.options.find(item => item.lang === "ar")!.labels.toc);
+  const arLabels = languages.options.find(item => item.lang === "ar")!.labels;
+  expect(doc.querySelector("#toc")!.getAttribute("aria-label")).toBe(arLabels.toc);
+  expect(doc.querySelector('[data-reader-title="dark"]')!.getAttribute("title")).toBe(arLabels.dark);
+  expect(doc.querySelector('[data-reader-title="fit"]')!.getAttribute("title")).toBe(arLabels.fit);
+  expect(doc.querySelector('[data-reader-title="go"]')!.getAttribute("title")).toBe(arLabels.go);
+  expect(doc.querySelector('[data-reader-title="toc"]')!.getAttribute("title")).toBe(arLabels.toc);
+  expect(select.getAttribute("title")).toBe(arLabels.language);
   expect(doc.title).toBe("Original PDF title");
   expect(doc.querySelector("bdi")!.textContent).toBe("Original bookmark");
   expect(doc.querySelector("img")!.getAttribute("src")).toBe("images/1.webp");
@@ -38,8 +44,11 @@ it("switches an exported reader between 19 locales without touching the PDF or i
   select.dispatchEvent(new Event("change"));
   expect(doc.documentElement.dir).toBe("ltr");
   expect(doc.querySelector('[data-reader-text="display"]')!.textContent).toBe("表示");
+  expect(doc.querySelector('[data-reader-title="dark"]')!.getAttribute("title")).toBe(
+    languages.options.find(item => item.lang === "ja")!.labels.dark,
+  );
 
-  // Saves and restores the selected language when localStorage is available, updating TOC & back-to-top immediately.
+  // Saves and restores the selected language when localStorage is available, updating TOC, tooltips & back-to-top immediately.
   const store = new Map<string, string>();
   const localStorage = { getItem: store.get.bind(store), setItem: store.set.bind(store) };
   const docA = new DOMParser().parseFromString(markup, "text/html");
@@ -54,7 +63,7 @@ it("switches an exported reader between 19 locales without touching the PDF or i
   expect(docB.documentElement.lang).toBe("ar");
   expect(docB.documentElement.dir).toBe("rtl");
   expect(docB.querySelector<HTMLSelectElement>("#reader-language")!.value).toBe("ar");
-  const arLabels = languages.options.find(item => item.lang === "ar")!.labels;
   expect(docB.querySelector("#toc")!.getAttribute("aria-label")).toBe(arLabels.toc);
   expect(docB.querySelector(".top")!.getAttribute("aria-label")).toBe(arLabels.page + " 1");
+  expect(docB.querySelector('[data-reader-title="gray"]')!.getAttribute("title")).toBe(arLabels.gray);
 });

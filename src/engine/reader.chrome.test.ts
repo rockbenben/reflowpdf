@@ -124,6 +124,46 @@ describe.skipIf(!chrome)("offline reader in Chrome", () => {
     }
   });
 
+  it("keeps the toolbar single-row across long locales on desktop and compact icon viewports", async () => {
+    const languages = await readerLanguages("en");
+    const writer = htmlWriter({ zip: false, bookmarks: true, format: "jpeg", width: 1200, quality: 50 },
+      "Book", `<ul>${bookmark}</ul>`, "Contents", undefined, { pageCount: 6, id: "layout" }, languages);
+    const markup = (await writer.finish().text()).replace(
+      '<main id="reader-pages">',
+      '<main id="reader-pages"><img id="p1" width="1200" height="800" alt="1" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">',
+    );
+    await writeFile(join(dir, "layout.html"), markup);
+    const page = await browser.newPage({ viewport: { width: 1436, height: 720 }, offline: true });
+    try {
+      await page.goto(pathToFileURL(join(dir, "layout.html")).href);
+      for (const width of [1436, 1280, 1080]) {
+        await page.setViewportSize({ width, height: 720 });
+        for (const lang of ["en", "fr", "it", "hu", "es", "ru", "pt-BR", "id", "ar"]) {
+          await page.locator("#reader-language").selectOption(lang);
+          const layout = await page.evaluate(() => {
+            const bar = document.getElementById("reader-tools")!;
+            const items = Array.from(bar.children).filter(el => getComputedStyle(el).display !== "none");
+            const bottoms = items.map(el => el.getBoundingClientRect().bottom);
+            const rect = bar.getBoundingClientRect();
+            const iconDisplay = getComputedStyle(document.querySelector("#display-mode .r-ico")!).display;
+            return {
+              bottomSpread: Math.max(...bottoms) - Math.min(...bottoms),
+              overflow: rect.right > window.innerWidth + 0.5 || rect.left < -0.5,
+              iconDisplay,
+              darkTitle: document.querySelector('[data-reader-title="dark"]')!.getAttribute("title"),
+            };
+          });
+          expect(layout.bottomSpread, `${lang} at ${width}px`).toBeLessThanOrEqual(4);
+          expect(layout.overflow, `${lang} at ${width}px`).toBe(false);
+          expect(layout.iconDisplay).toBe(width >= 1436 ? "none" : "block");
+          expect(layout.darkTitle).toBe(languages.options.find(item => item.lang === lang)!.labels.dark);
+        }
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
   async function openPreview(markup: string, width: number) {
     const page = await browser.newPage();
     await page.route("http://localhost/preview", route => route.fulfill({ contentType: "text/html",
