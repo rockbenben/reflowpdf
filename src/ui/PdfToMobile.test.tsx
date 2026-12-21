@@ -202,6 +202,24 @@ describe("PdfToMobile", () => {
     expect(screen.getByText(/doc-mobile\.zip/)).toBeTruthy();
   });
 
+  it("validates a sample page range and passes it through only to this PDF export", async () => {
+    exportHtml.mockReset().mockResolvedValue(new Blob(["html"]));
+    render(<PdfToMobile />);
+    pickFile();
+    fireEvent.click(screen.getByText(zh.tabHtml));
+    const range = screen.getByRole("textbox", { name: zh.htmlPageRange });
+    const run = screen.getByTestId("convert-btn").querySelector("button")!;
+    fireEvent.change(range, { target: { value: "20–10" } });
+    expect(run.disabled).toBe(true);
+    expect(screen.getByText(zh.htmlRangeError)).toBeTruthy();
+    fireEvent.change(range, { target: { value: "10–20" } });
+    expect(run.disabled).toBe(false);
+    fireEvent.click(run);
+    await screen.findByTestId("download-btn");
+    expect(exportHtml.mock.calls[0][1]).toMatchObject({ pageRange: "10–20" });
+    expect(window.localStorage.getItem("reflowpdf.settings.v1")).not.toContain("10–20");
+  });
+
   it("exports HTML with defaults, then replaces its preview with a ZIP download", async () => {
     const convert = vi.fn();
     exportHtml.mockReset().mockResolvedValue(new Blob(["html"]));

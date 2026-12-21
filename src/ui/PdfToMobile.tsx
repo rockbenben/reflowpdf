@@ -33,6 +33,7 @@ import {
 } from "@ant-design/icons";
 import { saveAs } from "file-saver";
 import { convertPdf, type ConvertPdfConfig } from "../engine/convertPdf.js";
+import { HtmlPageRangeError, validHtmlPageRange } from "../engine/htmlPageRange.js";
 import { parsePageRanges } from "../engine/columnSplit.js";
 import type { ConvertOptions } from "../engine/flags.js";
 import type { EngineSource } from "../engine/protocol.js";
@@ -45,6 +46,8 @@ import { ModeDiagram, type ModeDiagramKind } from "./ModeDiagram.js";
 import { formatMessage, zh, type Messages } from "./messages.js";
 import { loadPreferences, reusableSplit, savePreferences, type Preferences } from "./preferences.js";
 import { batchArchive, BATCH_ARCHIVE_NAME, getArchivePicker, runBatch, uniqueBatchName, writeBatchArchive, type BatchEntry } from "./batch.js";
+import type { ReaderLanguages } from "../engine/pdfToHtml.js";
+import type { LocaleCode } from "./localeRouting.js";
 import { defaultHtml, HtmlSettings } from "./HtmlSettings.js";
 
 type ConvertFn = (input: Uint8Array, opts: ConvertOptions) => Promise<Uint8Array>;
@@ -52,6 +55,8 @@ type ConvertFn = (input: Uint8Array, opts: ConvertOptions) => Promise<Uint8Array
 export interface PdfToMobileProps {
   /** message dictionary (default: zh) */
   messages?: Messages;
+  /** active site locale, used as the offline reader’s initial language */
+  locale?: LocaleCode;
   /** override the conversion function (tests inject a mock) */
   convert?: ConvertFn;
   /** config for the default convertPdf (worker factory, module URL) */
@@ -61,12 +66,13 @@ export interface PdfToMobileProps {
 }
 
 type Phase = "idle" | "busy" | "done" | "error";
-type ConversionError = "errEncrypted" | "errGeneric" | "errNoFile" | "errTooLarge" | "errNotPdf" | "errEngine";
+type ConversionError = "errEncrypted" | "errGeneric" | "errNoFile" | "errTooLarge" | "errNotPdf" | "errEngine" | "htmlRangeError";
 type Output = { blob: Blob; name: string; pages?: number; noTextLayerFallback: boolean };
 class InputError extends Error {
   constructor(readonly code: ConversionError) { super(code); }
 }
 function classifyError(error: unknown): ConversionError {
+  if (error instanceof HtmlPageRangeError) return "htmlRangeError";
   if (error instanceof InputError) return error.code;
   const message = error instanceof Error ? error.message.toLowerCase() : "";
   if (/password|encrypt/.test(message)) return "errEncrypted";
@@ -123,7 +129,7 @@ function hasPdfHeader(head: Uint8Array): boolean {
   return false;
 }
 
-export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader = true }: PdfToMobileProps) {
+export function PdfToMobile({ messages = zh, locale, convert, engineConfig, showHeader = true }: PdfToMobileProps) {
   const t = useCallback((k: keyof Messages) => messages[k], [messages]);
 
   const [files, setFiles] = useState<File[]>([]);
@@ -189,6 +195,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
   const [saved] = useState(loadPreferences);
   const [toolTab, setToolTab] = useState<Preferences["toolTab"]>(saved?.toolTab ?? "auto");
   const [html, setHtml] = useState(saved?.html ?? defaultHtml);
+  const htmlRangeError = toolTab === "html" && !validHtmlPageRange(html.pageRange ?? "");
   const htmlFormat = html.zip ? "ZIP" : "HTML";
   const isZip = toolTab === "html" && html.zip;
   const [layout, setLayout] = useState<AutoLayout>(saved?.layout ?? "magnify");
@@ -264,7 +271,10 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     (picked: File[]) => {
       if (!picked.length || batchBusy) return false;
       setFiles(picked);
-      if (original) setSplitConfig(reusableSplit);
+      if (original) {
+        setSplitConfig(reusableSplit);
+        setHtml(previous => previous.pageRange ? { ...previous, pageRange: "" } : previous);
+      }
       setHtmlSource(null);
       setDragOverBar(false);
       reset();
@@ -275,6 +285,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
 
   const handleRemoveFile = useCallback(() => {
     setFiles([]);
+    setHtml(previous => previous.pageRange ? { ...previous, pageRange: "" } : previous);
     setSplitConfig(reusableSplit);
     setHtmlSource(null);
     setDragOverBar(false);
@@ -339,7 +350,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
       setPhase("error");
       return;
     }
-    if (toolTab === "split" && splitSkipError) return;
+    if ((toolTab === "split" && splitSkipError) || htmlRangeError) return;
     const ac = new AbortController();
     abortRef.current = ac;
     abortNoticeRef.current = null;
@@ -355,6 +366,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
     const suffix = toHtml ? (html.zip ? ".zip" : ".html") :
       toolTab === "split" ? "-split.pdf" : device === "tablet" ? "-tablet.pdf" : "-mobile.pdf";
     const used = new Set<string>();
+    let readerLanguages: Promise<ReaderLanguages> | undefined;
     const live = () => abortRef.current === ac && !ac.signal.aborted;
     const convertOne = async (source: File, index: number): Promise<Output> => {
       setBatchIndex(index);
@@ -385,6 +397,9 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
         },
       };
       const base = source.name.replace(/\.pdf$/i, "");
+      if (toHtml && locale) readerLanguages ??= import("./readerLanguages.js").then(module => module.readerLanguages(locale));
+      const languages = readerLanguages ? await readerLanguages : undefined;
+      ac.signal.throwIfAborted();
       const blob = toHtml
         ? await (await import("../engine/pdfToHtml.js")).pdfToHtml(
             input, html, base, t("htmlToc"), ac.signal,
@@ -393,7 +408,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
               label: t("htmlDisplay"), original: t("htmlDisplayOriginal"), dark: t("htmlDisplayDark"), grayscale: t("htmlDisplayGray"),
               navigation: { page: t("htmlReaderPage"), go: t("htmlReaderGo"), size: t("htmlReaderSize"),
                 fit: t("htmlReaderFit"), actual: t("htmlReaderActual") },
-            },
+            }, languages,
           )
         : new Blob([await convertFn(input, opts) as BlobPart], { type: "application/pdf" });
       ac.signal.throwIfAborted();
@@ -430,7 +445,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
         abortNoticeRef.current = null;
       }
     }
-  }, [file, files, isBatch, toolTab, html, effectiveLayout, device, columns, fontScale, trimMargins, splitConfig, splitSkipError, convertFn, t]);
+  }, [file, files, isBatch, toolTab, html, effectiveLayout, device, columns, fontScale, trimMargins, splitConfig, splitSkipError, htmlRangeError, convertFn, locale, t]);
 
   const archiveBusy = writingArchive || (!canSaveArchiveToDisk && archive === null);
 
@@ -724,7 +739,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
               icon={toolTab === "html" ? (html.zip ? <FileZipOutlined /> : <FileTextOutlined />)
                 : toolTab === "split" ? <ScissorOutlined /> : device === "tablet" ? <TabletOutlined /> : <MobileOutlined />}
               onClick={() => onConvert()}
-              disabled={!file || splitSkipError || writingArchive}
+              disabled={!file || splitSkipError || htmlRangeError || writingArchive}
             >
               {isBatch ? t("batchStart")
                 : toolTab === "html"
@@ -898,6 +913,7 @@ export function PdfToMobile({ messages = zh, convert, engineConfig, showHeader =
                       const pdf = new File([result.blob], result.name, { type: "application/pdf" });
                       reset();
                       setHtmlSource(pdf);
+                      setHtml(previous => previous.pageRange ? { ...previous, pageRange: "" } : previous);
                       setToolTab("html");
                     }}
                   >

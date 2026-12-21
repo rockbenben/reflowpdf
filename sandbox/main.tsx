@@ -169,7 +169,7 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
           </section>
 
           <section className="rp-panelwrap">
-            <PdfToMobile engineConfig={engineConfig} messages={messages} showHeader={false} />
+            <PdfToMobile engineConfig={engineConfig} messages={messages} locale={lang} showHeader={false} />
           </section>
 
           <section className="rp-tools">

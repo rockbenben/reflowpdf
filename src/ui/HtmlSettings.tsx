@@ -1,5 +1,6 @@
-import { InputNumber, Segmented, Slider, Switch, Typography } from "antd";
+import { Input, InputNumber, Segmented, Slider, Switch, Typography } from "antd";
 import { FileTextOutlined, FileZipOutlined } from "@ant-design/icons";
+import { validHtmlPageRange } from "../engine/htmlPageRange.js";
 import type { HtmlOptions } from "../engine/pdfToHtml.js";
 import type { Messages } from "./messages.js";
 
@@ -13,6 +14,7 @@ export function HtmlSettings({ value, messages: m, disabled = false, onChange }:
   disabled?: boolean;
   onChange: (opts: HtmlOptions) => void;
 }) {
+  const rangeValid = validHtmlPageRange(value.pageRange ?? "");
   const update = (patch: Partial<HtmlOptions>) => onChange({ ...value, ...patch });
   const presets = [[40, m.htmlSmall], [50, m.htmlBalanced], [65, m.htmlSharp]] as const;
   return (
@@ -64,6 +66,14 @@ export function HtmlSettings({ value, messages: m, disabled = false, onChange }:
             ]} />
           <span className="rp-note">{m.htmlZipHint} {value.zip && m.htmlUnzip}</span>
         </div>
+      </div>
+      <div className="rp-setting">
+        <label htmlFor="rp-html-page-range">{m.htmlPageRange}</label>
+        <Input id="rp-html-page-range" value={value.pageRange ?? ""} disabled={disabled}
+          dir="ltr" placeholder="10–20" aria-invalid={!rangeValid}
+          aria-describedby="rp-html-range-hint" status={rangeValid ? undefined : "error"}
+          onChange={(event) => update({ pageRange: event.target.value })} />
+        <span id="rp-html-range-hint" className="rp-note">{rangeValid ? m.htmlRangeHint : m.htmlRangeError}</span>
       </div>
       <div className="rp-html-footer">
         <label className="rp-switch">

@@ -1,6 +1,7 @@
 import { Zip, ZipPassThrough, strToU8 } from "fflate";
 import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 
+import { selectHtmlPages } from "./htmlPageRange.js";
 import { NAVIGATION_SCRIPT, NAVIGATION_SCRIPT_HASH } from "./readerNavigation.js";
 
 declare const __PDFJS_ASSETS__: string;
@@ -11,6 +12,7 @@ export interface HtmlOptions {
   quality: number;
   zip: boolean;
   bookmarks: boolean;
+  pageRange?: string;
 }
 
 function escapeHtml(text: string) {
@@ -18,7 +20,7 @@ function escapeHtml(text: string) {
 }
 
 // Only copy internal page targets. Never embed PDF actions, URLs or markup.
-export async function outlineHtml(pdf: PDFDocumentProxy) {
+export async function outlineHtml(pdf: PDFDocumentProxy, outputPage?: (sourcePage: number) => number | undefined) {
   type Outline = Awaited<ReturnType<PDFDocumentProxy["getOutline"]>>;
   async function list(items: Outline): Promise<string> {
     let html = "";
@@ -32,8 +34,8 @@ export async function outlineHtml(pdf: PDFDocumentProxy) {
       }
       const title = escapeHtml(item.title);
       const children = await list(item.items);
-      if (page >= 0 && page < pdf.numPages) {
-        const number = page + 1;
+      const number = page >= 0 && page < pdf.numPages ? (outputPage ? outputPage(page + 1) : page + 1) : undefined;
+      if (number !== undefined) {
         html += `<li><a href="#p${number}"><bdi>${title}</bdi> <span>${number}</span></a>${children}</li>`;
       } else if (children) html += `<li>${title}${children}</li>`;
     }
@@ -59,6 +61,15 @@ export interface ReaderDisplayLabels {
   navigation?: { page: string; go: string; size: string; fit: string; actual: string };
 }
 
+export interface ReaderLanguage {
+  lang: string;
+  dir: "ltr" | "rtl";
+  name: string;
+  labels: Record<"language" | "toc" | "display" | "original" | "dark" | "gray" | "page" | "go" | "size" | "fit" | "actual", string>;
+}
+
+export interface ReaderLanguages { initial: string; options: readonly ReaderLanguage[] }
+
 const defaultDisplayLabels: ReaderDisplayLabels = {
   label: "Display", original: "Original", dark: "Dark", grayscale: "Dark grayscale",
 };
@@ -70,12 +81,18 @@ const defaultNavigation = { page: "Page", go: "Go", size: "Page size", fit: "Fit
 const DISPLAY_SCRIPT = "(()=>{const group=document.getElementById('display-mode'),modes=Array.from(group.querySelectorAll('input')),key='reflowpdf-reader-display';try{const mode=modes.find(input=>input.value===localStorage.getItem(key));if(mode)mode.checked=true}catch{}group.addEventListener('change',event=>{const mode=event.target;if(!modes.includes(mode)||!mode.checked)return;try{localStorage.setItem(key,mode.value)}catch{}})})();";
 const DISPLAY_SCRIPT_HASH = "sha256-s2Bz0eyUmJQyhKYlgH8O3QO8X/Iztn6mL3BQEFCt59E=";
 
+const LANGUAGE_SCRIPT = "(()=>{const select=document.getElementById('reader-language'),data=JSON.parse(select.dataset.readerLanguages),root=document.documentElement;root.classList.add('reader-language-ready');select.addEventListener('change',()=>{const entry=data.find(item=>item.lang===select.value);if(!entry)return;root.lang=entry.lang;root.dir=entry.dir;for(const node of document.querySelectorAll('[data-reader-text]'))node.textContent=entry.labels[node.dataset.readerText];for(const node of document.querySelectorAll('[data-reader-label]'))node.setAttribute('aria-label',entry.labels[node.dataset.readerLabel]+(node.dataset.readerLabel==='page'?' 1':''));})})();";
+const LANGUAGE_SCRIPT_HASH = "sha256-IcrZXPG/MqfBe1O2z7BypjiHuIEtenIBG7qyt2i2eHk=";
+
 export function htmlWriter(
   opts: HtmlOptions, title: string, toc: string, tocLabel: string, display = defaultDisplayLabels,
-  book?: { pageCount: number; id: string },
+  book?: { pageCount: number; id: string }, languages?: ReaderLanguages,
 ) {
   const labels = display.navigation ?? defaultNavigation;
-  const scriptPolicy = ["'" + DISPLAY_SCRIPT_HASH + "'", ...(book ? ["'" + NAVIGATION_SCRIPT_HASH + "'"] : [])].join(" ");
+  const initialLanguage = languages?.options.find(item => item.lang === languages.initial);
+  const languageOptions = initialLanguage && languages && languages.options.length > 1 ? languages.options : undefined;
+  const scriptPolicy = [DISPLAY_SCRIPT_HASH, ...(book ? [NAVIGATION_SCRIPT_HASH] : []),
+    ...(languageOptions ? [LANGUAGE_SCRIPT_HASH] : [])].map(hash => "'" + hash + "'").join(" ");
   const parts: BlobPart[] = [];
   const zip = opts.zip ? new Zip((error, chunk) => {
     if (error) throw error;
@@ -87,7 +104,7 @@ export function htmlWriter(
     file.push(bytes, true);
   }
   const html: BlobPart[] = zip ? [] : parts;
-  html.push(`<!doctype html><html dir="auto"><head><meta charset="utf-8">
+  html.push(`<!doctype html><html${initialLanguage ? ` lang="${escapeHtml(initialLanguage.lang)}" dir="${initialLanguage.dir === "rtl" ? "rtl" : "ltr"}"` : ' dir="auto"'}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src ${scriptPolicy}">
 <title>${escapeHtml(title)}</title><style>
@@ -178,6 +195,10 @@ html.drawer-ready:has(#toc-open:checked) .reader-tools{transform:none}
 .display input:checked+span{color:var(--reader-active-text,#12519c);background:var(--reader-active,#ebf3fc);font-weight:650;box-shadow:0 1px 2px rgba(17,24,32,.08)}
 .display input:focus-visible+span,.reader-jump :focus-visible{outline:2px solid var(--reader-link,#1664c0);outline-offset:-2px}
 @media(forced-colors:active){.display input:checked+span{border-color:Highlight;color:HighlightText;background:Highlight;forced-color-adjust:none}}
+.reader-language{min-width:0;max-width:100%;display:none}
+html.reader-language-ready .reader-language{display:grid}
+.reader-language select{box-sizing:border-box;min-height:34px;max-width:100%;border:1px solid var(--reader-frame,#dce3ea);border-radius:.45rem;background:var(--reader-surface,#fff);color:inherit;font:inherit;font-size:.8125rem;padding-inline:.45rem}
+@media(pointer:coarse){.reader-language select{min-height:44px}}
 .reader-jump:not([hidden]){display:grid}
 .reader-jump-controls{display:flex;align-items:center;gap:.35rem;font-size:.8125rem;white-space:nowrap;min-height:40px}
 .reader-jump input,.reader-jump button{box-sizing:border-box;min-height:34px;border-radius:.45rem;font:inherit;color:inherit}
@@ -218,24 +239,29 @@ html.drawer-ready:has(#toc-open:checked) .reader-tools{transform:none}
 @media print{html,body,body.has-toc{display:block;max-width:none;padding:0;background:white}main{padding:0;overflow:visible}nav,.top,.reader-tools,.toc-backdrop{display:none}img{margin:0;border-radius:0;box-shadow:none;break-after:page}}
 </style></head><body id="reader-top"${toc ? ' class="has-toc"' : ""} style="--reader-original-width:${opts.width}px">
 <div class="reader-tools" id="reader-tools">
-${toc ? `<label class="toc-toggle"><input type="checkbox" id="toc-open"><span><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15"><path d="M2.5 4h11M2.5 8h11M2.5 12h7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>${escapeHtml(tocLabel)}</span></span></label>
-<label class="toc-wide-toggle"><input type="checkbox" id="toc-collapse"><span><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15"><rect x="2" y="2.5" width="12" height="11" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 2.5v11" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>${escapeHtml(tocLabel)}</span></span></label>` : ""}
-<fieldset class="display" id="display-mode" dir="auto"><legend class="reader-group-heading">${escapeHtml(display.label)}</legend><div class="display-options">
-<label><input type="radio" name="display-mode" value="original" checked><span>${escapeHtml(display.original)}</span></label>
-<label><input type="radio" name="display-mode" value="dark"><span>${escapeHtml(display.dark)}</span></label>
-<label><input type="radio" name="display-mode" value="gray"><span>${escapeHtml(display.grayscale)}</span></label>
+${toc ? `<label class="toc-toggle"><input type="checkbox" id="toc-open"><span><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15"><path d="M2.5 4h11M2.5 8h11M2.5 12h7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-reader-text="toc">${escapeHtml(tocLabel)}</span></span></label>
+<label class="toc-wide-toggle"><input type="checkbox" id="toc-collapse"><span><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15"><rect x="2" y="2.5" width="12" height="11" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 2.5v11" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span data-reader-text="toc">${escapeHtml(tocLabel)}</span></span></label>` : ""}
+<fieldset class="display" id="display-mode" dir="auto"><legend class="reader-group-heading">${languageOptions ? `<span data-reader-text="display">${escapeHtml(display.label)}</span>` : escapeHtml(display.label)}</legend><div class="display-options">
+<label><input type="radio" name="display-mode" value="original" checked><span data-reader-text="original">${escapeHtml(display.original)}</span></label>
+<label><input type="radio" name="display-mode" value="dark"><span data-reader-text="dark">${escapeHtml(display.dark)}</span></label>
+<label><input type="radio" name="display-mode" value="gray"><span data-reader-text="gray">${escapeHtml(display.grayscale)}</span></label>
 </div></fieldset>
-${book ? `<fieldset class="display" id="reader-size" dir="auto"><legend class="reader-group-heading">${escapeHtml(labels.size)}</legend><div class="display-options">
-<label><input type="radio" name="reader-size" value="fit" checked><span>${escapeHtml(labels.fit)}</span></label>
-<label><input type="radio" name="reader-size" value="actual"><span>${escapeHtml(labels.actual)}</span></label>
+${book ? `<fieldset class="display" id="reader-size" dir="auto"><legend class="reader-group-heading">${languageOptions ? `<span data-reader-text="size">${escapeHtml(labels.size)}</span>` : escapeHtml(labels.size)}</legend><div class="display-options">
+<label><input type="radio" name="reader-size" value="fit" checked><span data-reader-text="fit">${escapeHtml(labels.fit)}</span></label>
+<label><input type="radio" name="reader-size" value="actual"><span data-reader-text="actual">${escapeHtml(labels.actual)}</span></label>
 </div></fieldset>
 <form class="reader-jump" id="reader-jump" data-book="${escapeHtml(book.id)}" style="--reader-digits:${String(book.pageCount).length}ch" hidden dir="auto">
-<label class="reader-group-heading" for="reader-page">${escapeHtml(labels.page)}</label><div class="reader-jump-controls"><input id="reader-page" type="number" inputmode="numeric" min="1" max="${book.pageCount}" required placeholder="1" dir="ltr">
-<span dir="ltr">/ ${book.pageCount}</span><button>${escapeHtml(labels.go)}</button></div></form>` : ""}
-</div><script>${DISPLAY_SCRIPT}</script>`);
+<label class="reader-group-heading" for="reader-page">${languageOptions ? `<span data-reader-text="page">${escapeHtml(labels.page)}</span>` : escapeHtml(labels.page)}</label><div class="reader-jump-controls"><input id="reader-page" type="number" inputmode="numeric" min="1" max="${book.pageCount}" required placeholder="1" dir="ltr">
+<span dir="ltr">/ ${book.pageCount}</span><button data-reader-text="go">${escapeHtml(labels.go)}</button></div></form>` : ""}
+${languageOptions ? `<label class="reader-language">
+<span class="reader-group-heading" data-reader-text="language">${escapeHtml(initialLanguage!.labels.language)}</span>
+<select id="reader-language" data-reader-languages="${escapeHtml(JSON.stringify(languageOptions))}" dir="auto">
+${languageOptions.map(item => `<option value="${escapeHtml(item.lang)}" lang="${escapeHtml(item.lang)}"${item === initialLanguage ? " selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
+</select></label>` : ""}
+</div><script>${DISPLAY_SCRIPT}</script>${languageOptions ? `<script>${LANGUAGE_SCRIPT}</script>` : ""}`);
   if (toc) html.push(`<label id="toc-backdrop" class="toc-backdrop" for="toc-open" aria-hidden="true"></label>
-<nav id="toc" aria-label="${escapeHtml(tocLabel)}"><div class="toc-head"><strong>${escapeHtml(tocLabel)}</strong><label class="toc-close" for="toc-open" aria-label="×">×</label></div>${toc}</nav>
-<a class="top" href="#reader-top" aria-label="${escapeHtml(labels.page)} 1">↑</a>`);
+<nav id="toc"${languageOptions ? ' data-reader-label="toc"' : ""} aria-label="${escapeHtml(tocLabel)}"><div class="toc-head"><strong${languageOptions ? ' data-reader-text="toc"' : ""}>${escapeHtml(tocLabel)}</strong><label class="toc-close" for="toc-open" aria-label="×">×</label></div>${toc}</nav>
+<a class="top" href="#reader-top"${languageOptions ? ' data-reader-label="page"' : ""} aria-label="${escapeHtml(labels.page)} 1">↑</a>`);
   html.push('<main id="reader-pages">');
   return {
     async page(n: number, height: number, bytes: ArrayBuffer) {
@@ -260,7 +286,7 @@ ${book ? `<fieldset class="display" id="reader-size" dir="auto"><legend class="r
 export async function pdfToHtml(
   input: Uint8Array, opts: HtmlOptions, title: string, tocLabel: string,
   signal: AbortSignal, progress: (page: number, total: number) => void,
-  display?: ReaderDisplayLabels,
+  display?: ReaderDisplayLabels, languages?: ReaderLanguages,
 ) {
   const [pdfjs, pdfjsWorker] = await Promise.all([
     import("pdfjs-dist/legacy/build/pdf.mjs"),
@@ -294,11 +320,13 @@ export async function pdfToHtml(
   signal.addEventListener("abort", abort);
   try {
     const pdf = await task.promise;
-    const toc = opts.bookmarks ? await outlineHtml(pdf) : "";
+    const pages = selectHtmlPages(opts.pageRange ?? "", pdf.numPages);
+    const outputPage = new Map(pages.map((page, i) => [page, i + 1]));
+    const toc = opts.bookmarks ? await outlineHtml(pdf, page => outputPage.get(page)) : "";
     // Storage on file URLs can be shared by unrelated files. Use a generated
     // export identity rather than the document title, URL or PDF metadata.
     const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, "0")).join("");
-    const writer = htmlWriter(opts, title, toc, tocLabel, display, { pageCount: pdf.numPages, id });
+    const writer = htmlWriter(opts, title, toc, tocLabel, display, { pageCount: pages.length, id }, languages);
     let written = 0;
     async function flush() {
       signal.throwIfAborted();
@@ -319,11 +347,11 @@ export async function pdfToHtml(
         signal.throwIfAborted();
         await writer.page(++written, batch[i].height, bytes);
         signal.throwIfAborted();
-        progress(written, pdf.numPages);
+        progress(written, pages.length);
       }
       batch.length = 0;
     }
-    for (let n = 1; n <= pdf.numPages; n++) {
+    for (const [i, n] of pages.entries()) {
       signal.throwIfAborted();
       const page = await pdf.getPage(n);
       const viewport = page.getViewport({ scale: opts.width / page.getViewport({ scale: 1 }).width });
@@ -344,7 +372,7 @@ export async function pdfToHtml(
       page.cleanup();
       signal.throwIfAborted();
       batch.push(image);
-      if (!pair || batch.length === 2 || n === pdf.numPages) await flush();
+      if (!pair || batch.length === 2 || i === pages.length - 1) await flush();
     }
     return writer.finish();
   } finally {

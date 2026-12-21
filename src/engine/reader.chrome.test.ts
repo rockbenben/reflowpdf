@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { readerLanguages } from "../ui/readerLanguages.js";
 import { htmlWriter } from "./pdfToHtml.js";
 
 const chrome = process.env.CHROME_PATH || [
@@ -74,6 +75,28 @@ describe.skipIf(!chrome)("offline reader in Chrome", () => {
     expect(await field.getAttribute("placeholder")).toBe("4");
     expect(await page.locator("#toc-open").isChecked()).toBe(false);
     await page.close();
+  });
+
+  it("switches the downloaded toolbar offline under its actual CSP", async () => {
+    const writer = htmlWriter({ zip: false, bookmarks: false, format: "jpeg", width: 800, quality: 50 },
+      "Book", "", "Contents", undefined, { pageCount: 6, id: "languages" }, await readerLanguages("en"));
+    await writeFile(join(dir, "languages.html"), await writer.finish().text());
+    const page = await browser.newPage({ viewport: { width: 320, height: 720 }, offline: true });
+    try {
+      await page.goto(pathToFileURL(join(dir, "languages.html")).href);
+      const selector = page.getByRole("combobox", { name: "Select language" });
+      expect(await selector.locator("option").count()).toBe(19);
+      await selector.selectOption("ar");
+      expect(await page.locator("html").getAttribute("dir")).toBe("rtl");
+      expect(await page.locator('[data-reader-text="display"]').textContent()).toBe("العرض");
+      const bounds = await page.locator("#reader-tools").boundingBox();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
+      await page.locator("#reader-language").selectOption("ja");
+      expect(await page.locator('[data-reader-text="display"]').textContent()).toBe("表示");
+    } finally {
+      await page.close();
+    }
   });
 
   async function openPreview(markup: string, width: number) {

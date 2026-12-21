@@ -86,7 +86,8 @@ export function loadPreferences(): Preferences | undefined {
 
 export function savePreferences(settings: Preferences) {
   try {
-    const value = JSON.stringify({ ...settings, splitConfig: reusableSplit(settings.splitConfig) });
+    const { format, width, quality, zip, bookmarks } = settings.html;
+    const value = JSON.stringify({ ...settings, html: { format, width, quality, zip, bookmarks }, splitConfig: reusableSplit(settings.splitConfig) });
     if (window.localStorage.getItem(key) !== value) window.localStorage.setItem(key, value);
   } catch {
     // Restricted browsing and quota limits must not interrupt conversion.

@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { readerLocales } from "./scripts/reader-languages.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -70,6 +71,7 @@ export default defineConfig(({ command }) => {
       },
     }],
     define: {
+      __READER_LANGUAGES__: JSON.stringify(readerLocales()),
       __PDFJS_ASSETS__: JSON.stringify(command === "build"
         ? "../pdfjs/" : "/@fs/" + resolve("node_modules/pdfjs-dist").replaceAll("\\", "/") + "/"),
       __REPO_URL__: JSON.stringify(repoUrl),

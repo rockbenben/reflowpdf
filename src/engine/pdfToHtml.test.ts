@@ -24,6 +24,8 @@ describe("HTML export", () => {
       expect(await outlineHtml(await task.promise)).toBe(
         '<ul><li>Part One<ul><li><a href="#p2"><bdi>&lt;b&gt;&amp;</bdi> <span>2</span></a></li></ul></li></ul>',
       );
+      expect(await outlineHtml(await task.promise, page => page === 2 ? 1 : undefined)).toContain('href="#p1"');
+      expect(await outlineHtml(await task.promise, () => undefined)).toBe("");
     } finally {
       await task.destroy();
     }

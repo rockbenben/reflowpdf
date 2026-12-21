@@ -19,7 +19,7 @@ vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
 
 afterEach(() => vi.unstubAllGlobals());
 
-function start(memory = 8) {
+function start(memory = 8, pageRange?: string) {
   const workers: Encoder[] = [];
   class Encoder {
     constructor() { workers.push(this); }
@@ -44,7 +44,7 @@ function start(memory = 8) {
   const ac = new AbortController();
   const progress = vi.fn();
   const result = pdfToHtml(new Uint8Array(), {
-    format: "avif", zip: true, bookmarks: false, quality: 50, width: 1200,
+    format: "avif", zip: true, bookmarks: false, quality: 50, width: 1200, pageRange,
   }, "test", "", ac.signal, progress);
   return { workers, ac, progress, result };
 }
@@ -77,4 +77,23 @@ it("uses a single encoder on low-memory devices and cleans up on failure", async
   workers[0].onmessage({ data: "encoding failed" });
   await expect(result).rejects.toThrow("encoding failed");
   expect(workers[0].terminate).toHaveBeenCalledOnce();
+});
+
+it("renders only the selected source pages, in PDF order, with output-relative progress", async () => {
+  const { workers, progress, result } = start(8, "3, 2–3");
+  await vi.waitFor(() => expect(workers).toHaveLength(2));
+  expect(workers.map(w => w.postMessage.mock.calls[0][0].image.height)).toEqual([1002, 1003]);
+  workers[1].finish(3);
+  workers[0].finish(2);
+  const files = unzipSync(new Uint8Array(await (await result).arrayBuffer()));
+  expect(Object.keys(files)).toEqual(["images/1.avif", "images/2.avif", "index.html"]);
+  expect([files["images/1.avif"][0], files["images/2.avif"][0]]).toEqual([2, 3]);
+  expect(progress.mock.calls).toEqual([[1, 2], [2, 2]]);
+});
+
+it.each(["1–4", "3–2", "1,,2", "999999999999999999999"])("rejects invalid or out-of-bounds ranges without rendering (%s)", async spec => {
+  const { workers, progress, result } = start(8, spec);
+  await expect(result).rejects.toThrow("Invalid HTML export page range");
+  expect(workers).toHaveLength(0);
+  expect(progress).not.toHaveBeenCalled();
 });
