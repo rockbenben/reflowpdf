@@ -26,7 +26,8 @@ import {
   MinusCircleOutlined,
   MobileOutlined,
   TabletOutlined,
-  UploadOutlined,
+  FolderOpenOutlined,
+  SafetyCertificateOutlined,
   ScissorOutlined,
   FileZipOutlined,
   SwapOutlined,
@@ -42,7 +43,7 @@ import {
   DEFAULT_SPLIT_CONFIG,
   type ColumnSplitConfig,
 } from "./ColumnSplitEditor.js";
-import { ModeDiagram, type ModeDiagramKind } from "./ModeDiagram.js";
+import { ModeDiagram } from "./ModeDiagram.js";
 import { formatMessage, zh, type Messages } from "./messages.js";
 import { loadPreferences, reusableSplit, savePreferences, type Preferences } from "./preferences.js";
 import { batchArchive, BATCH_ARCHIVE_NAME, getArchivePicker, runBatch, uniqueBatchName, writeBatchArchive, type BatchEntry } from "./batch.js";
@@ -63,6 +64,7 @@ export interface PdfToMobileProps {
   engineConfig?: ConvertPdfConfig;
   /** show the built-in title/subtitle. Off when the host page provides its own hero. */
   showHeader?: boolean;
+  uploadTitle?: string;
 }
 
 type Phase = "idle" | "busy" | "done" | "error";
@@ -93,13 +95,12 @@ const LAYOUT_OPTIONS: Array<{
   value: AutoLayout;
   titleKey: keyof Messages;
   tagKey: keyof Messages;
-  diagram: Exclude<ModeDiagramKind, "dropzone">;
   recommended?: boolean;
 }> = [
-  { value: "magnify", titleKey: "layoutMagnify", tagKey: "modeTagMagnify", diagram: "magnify", recommended: true },
-  { value: "hybrid", titleKey: "layoutHybrid", tagKey: "modeTagHybrid", diagram: "hybrid" },
-  { value: "preserve", titleKey: "layoutPreserve", tagKey: "modeTagPreserve", diagram: "preserve" },
-  { value: "reflow", titleKey: "layoutReflow", tagKey: "modeTagReflow", diagram: "reflow" },
+  { value: "magnify", titleKey: "layoutMagnify", tagKey: "modeTagMagnify", recommended: true },
+  { value: "hybrid", titleKey: "layoutHybrid", tagKey: "modeTagHybrid" },
+  { value: "preserve", titleKey: "layoutPreserve", tagKey: "modeTagPreserve" },
+  { value: "reflow", titleKey: "layoutReflow", tagKey: "modeTagReflow" },
 ];
 
 /** Bytes → "12.3 MB", for the engine download counter. */
@@ -129,7 +130,7 @@ function hasPdfHeader(head: Uint8Array): boolean {
   return false;
 }
 
-export function PdfToMobile({ messages = zh, locale, convert, engineConfig, showHeader = true }: PdfToMobileProps) {
+export function PdfToMobile({ messages = zh, locale, convert, engineConfig, showHeader = true, uploadTitle }: PdfToMobileProps) {
   const t = useCallback((k: keyof Messages) => messages[k], [messages]);
 
   const [files, setFiles] = useState<File[]>([]);
@@ -137,6 +138,7 @@ export function PdfToMobile({ messages = zh, locale, convert, engineConfig, show
   const isBatch = files.length > 1;
   const [htmlSource, setHtmlSource] = useState<File | null>(null);
   const file = htmlSource ?? original;
+  const FileTitle = uploadTitle ? "h1" : "span";
   const [dragOverBar, setDragOverBar] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [pageProgress, setPageProgress] = useState<{ page: number; total: number } | null>(null);
@@ -484,22 +486,23 @@ export function PdfToMobile({ messages = zh, locale, convert, engineConfig, show
 
         <div className="rp-file-zone">
           {!file ? (
-            <Upload.Dragger
-              className="rp-dragger"
-              accept="application/pdf,.pdf"
-              multiple
-              showUploadList={false}
-              beforeUpload={(f, picked) => f === picked[0] ? handlePickFiles(picked) : false}
-            >
-              <div className="rp-drop-inner">
-                <ModeDiagram kind="dropzone" />
-                <div className="rp-drop-copy">
-                  <p className="ant-upload-text">{t("dragHint")}</p>
-                  <p className="ant-upload-hint">{t("dragHintSub")}</p>
+            <div className="rp-upload-hero">
+              {uploadTitle && <h1 className="rp-h1">{uploadTitle}</h1>}
+              <p className="rp-lede">{t("dragHintSub")}</p>
+              <Upload.Dragger
+                className="rp-dragger"
+                accept="application/pdf,.pdf"
+                multiple
+                showUploadList={false}
+                beforeUpload={(f, picked) => f === picked[0] ? handlePickFiles(picked) : false}
+              >
+                <div className="rp-drop-inner">
+                  <span className="rp-pick-file"><FolderOpenOutlined />{t("choosePdfs")}</span>
+                  <span className="rp-drop-hint">{t("dragHint")}</span>
                 </div>
-                <span className="rp-pick-file"><UploadOutlined />{t("choosePdfs")}</span>
-              </div>
-            </Upload.Dragger>
+              </Upload.Dragger>
+              <span className="rp-upload-privacy"><SafetyCertificateOutlined aria-hidden="true" />{t("privacy")}</span>
+            </div>
           ) : (
             <div className={`rp-file-group${isBatch ? " is-batch" : ""}`}>
               <div
@@ -518,13 +521,13 @@ export function PdfToMobile({ messages = zh, locale, convert, engineConfig, show
                   <span className="rp-file-icon" aria-hidden="true">
                     <FilePdfOutlined />
                   </span>
-                  <span
+                  <FileTitle
                     className="rp-file-name"
                     dir="ltr"
                     title={isBatch ? files.map((f) => f.name).join("\n") : file.name}
                   >
                     {isBatch ? `${files.length} PDF` : file.name}
-                  </span>
+                  </FileTitle>
                   <span className="rp-file-size" dir="ltr">
                     {fmtFileSize(isBatch ? files.reduce((bytes, f) => bytes + f.size, 0) : file.size)}
                   </span>
@@ -638,7 +641,7 @@ export function PdfToMobile({ messages = zh, locale, convert, engineConfig, show
                         value: opt.value,
                         label: (
                           <div className="rp-mode-card">
-                            <ModeDiagram kind={opt.diagram} />
+                            <ModeDiagram kind={opt.value} />
                             <div className="rp-mode-card-head">
                               <span className="rp-mode-card-title">{t(opt.titleKey)}</span>
                               {opt.recommended && (
@@ -651,7 +654,8 @@ export function PdfToMobile({ messages = zh, locale, convert, engineConfig, show
                       }))}
                     />
                     <Typography.Paragraph className="rp-desc" type="secondary" aria-live="polite">
-                      {t(LAYOUT_DESC[layout])}
+                      <InfoCircleOutlined aria-hidden="true" />
+                      <span>{t(LAYOUT_DESC[layout])}</span>
                     </Typography.Paragraph>
                   </div>
                   {layout === "reflow" && (
@@ -688,7 +692,7 @@ export function PdfToMobile({ messages = zh, locale, convert, engineConfig, show
                       </label>
                     </div>
                   )}
-                  <Typography.Text className="rp-note">{t("autoEngineNote")}</Typography.Text>
+                  {file && <Typography.Text className="rp-note">{t("autoEngineNote")}</Typography.Text>}
                 </div>
               ),
             },

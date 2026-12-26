@@ -2,7 +2,7 @@ import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ConfigProvider } from "antd";
 import type { Locale as AntdLocale } from "antd/es/locale";
-import { GithubOutlined } from "@ant-design/icons";
+import { GithubOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { LanguageSelector } from "../src/ui/LanguageSelector.js";
 import { PdfToMobile } from "../src/ui/PdfToMobile.js";
 import { type LocaleBundle } from "../src/ui/messages.js";
@@ -58,15 +58,10 @@ function savePreferredLocale(code: LocaleCode) {
 
 function BrandEmblem() {
   return (
-    <svg className="rp-brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-      <rect x="2" y="4" width="10" height="20" rx="2.5" stroke="currentColor" strokeWidth="1.75" />
-      <line x1="5" y1="9" x2="9" y2="9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <line x1="5" y1="13" x2="9" y2="13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <line x1="5" y1="17" x2="8" y2="17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <rect x="15" y="2" width="11" height="24" rx="3" fill="var(--lens-soft, #ebf3fc)" stroke="var(--lens, #1664c0)" strokeWidth="1.75" />
-      <line x1="18" y1="8" x2="23" y2="8" stroke="var(--lens, #1664c0)" strokeWidth="2" strokeLinecap="round" />
-      <line x1="18" y1="13" x2="23" y2="13" stroke="var(--lens, #1664c0)" strokeWidth="1.75" strokeLinecap="round" />
-      <line x1="18" y1="18" x2="21.5" y2="18" stroke="var(--lens, #1664c0)" strokeWidth="1.75" strokeLinecap="round" />
+    <svg className="rp-brand-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <path d="M2 7.5Q10 6 17 11v21Q10 27 2 28.5zM34 7.5Q26 6 19 11v21q7-5 15-3.5z" fill="currentColor" />
+      <path d="M8 3q6 0 10 3.5Q22 3 28 3v2q-6 .5-10 4-4-3.5-10-4z" fill="currentColor" />
+      <path d="M6.5 14q3-.2 6 1.4m-6 4.2q3-.2 6 1.4m11-5.6q3-1.6 6-1.4m-6 7q3-1.6 6-1.4" stroke="white" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -137,7 +132,7 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
           </div>
           <div className="rp-top-right">
             <span className="rp-trust-pill">
-              <i aria-hidden="true" />
+              <SafetyCertificateOutlined aria-hidden="true" />
               {shell.trust}
             </span>
             <LanguageSelector
@@ -163,14 +158,13 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
         </header>
 
         <main>
-          <section className="rp-intro">
-            <h1 className="rp-h1">{shell.h1}</h1>
-            <p className="rp-lede">{shell.lede}</p>
-          </section>
-
-          <section className="rp-panelwrap">
-            <PdfToMobile engineConfig={engineConfig} messages={messages} locale={lang} showHeader={false} />
-          </section>
+          <PdfToMobile
+            engineConfig={engineConfig}
+            messages={messages}
+            locale={lang}
+            showHeader={false}
+            uploadTitle={shell.h1}
+          />
 
           <section className="rp-tools">
             <h2 className="rp-tools-head">{shell.toolsTitle}</h2>
@@ -179,12 +173,9 @@ function App({ initialBundle, initialAntdLocale }: AppProps) {
                 const copy = shell.tools[id];
                 const href = buildSiblingToolUrl(id, lang);
                 return (
-                  <a className="rp-tool" href={href} target="_blank" rel="noopener noreferrer" key={id}>
-                    <span className="rp-tool-name">
-                      {copy.name}
-                      <span className="rp-tool-arrow" aria-hidden="true">↗</span>
-                    </span>
-                    <span className="rp-tool-desc">{copy.desc}</span>
+                  <a className="rp-tool" title={copy.desc} href={href} target="_blank" rel="noopener noreferrer" key={id}>
+                    {copy.name}
+                    <span className="rp-tool-arrow" aria-hidden="true">↗</span>
                   </a>
                 );
               })}

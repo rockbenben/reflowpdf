@@ -1,75 +1,10 @@
-/**
- * Pure inline-SVG schematics illustrating each PDF conversion layout mode
- * and the empty dropzone transformation. Decorative (`aria-hidden`) and styled
- * strictly via CSS custom properties so they follow theme tokens with zero
- * hard-coded palette literals in TSX.
- */
-
-export type ModeDiagramKind = "magnify" | "hybrid" | "preserve" | "reflow" | "dropzone";
+import type { Preferences } from "./preferences.js";
 
 export interface ModeDiagramProps {
-  kind: ModeDiagramKind;
+  kind: Preferences["layout"];
 }
 
 export function ModeDiagram({ kind }: ModeDiagramProps) {
-  if (kind === "dropzone") {
-    return (
-      <svg
-        className="rp-drop-diagram"
-        viewBox="0 0 132 56"
-        fill="none"
-        aria-hidden="true"
-      >
-        {/* Source multi-column desktop sheet */}
-        <rect
-          x="4"
-          y="6"
-          width="44"
-          height="44"
-          rx="5"
-          fill="var(--panel, #ffffff)"
-          stroke="var(--line, #dce3ea)"
-          strokeWidth="1.5"
-        />
-        <rect x="10" y="13" width="14" height="3" rx="1.5" fill="var(--muted, #5f6b76)" opacity="0.55" />
-        <rect x="10" y="19" width="14" height="2.5" rx="1.2" fill="var(--line, #dce3ea)" />
-        <rect x="10" y="24" width="14" height="2.5" rx="1.2" fill="var(--line, #dce3ea)" />
-        <rect x="10" y="29" width="11" height="2.5" rx="1.2" fill="var(--line, #dce3ea)" />
-        <rect x="28" y="13" width="14" height="3" rx="1.5" fill="var(--muted, #5f6b76)" opacity="0.55" />
-        <rect x="28" y="19" width="14" height="2.5" rx="1.2" fill="var(--line, #dce3ea)" />
-        <rect x="28" y="24" width="14" height="2.5" rx="1.2" fill="var(--line, #dce3ea)" />
-        <rect x="28" y="29" width="10" height="2.5" rx="1.2" fill="var(--line, #dce3ea)" />
-        <rect x="10" y="36" width="32" height="8" rx="2" fill="var(--lens-soft, #ebf3fc)" />
-
-        {/* Transition arrow */}
-        <path
-          d="M57 28h16m0 0-4.5-4.5M73 28l-4.5 4.5"
-          stroke="var(--lens, #1664c0)"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-
-        {/* Target portrait phone page */}
-        <rect
-          x="84"
-          y="3"
-          width="34"
-          height="50"
-          rx="6"
-          fill="var(--panel, #ffffff)"
-          stroke="var(--lens, #1664c0)"
-          strokeWidth="1.6"
-        />
-        <rect x="97" y="7" width="8" height="2" rx="1" fill="var(--line, #dce3ea)" />
-        <rect x="90" y="14" width="22" height="4" rx="1.5" fill="var(--lens, #1664c0)" />
-        <rect x="90" y="21" width="22" height="3" rx="1.5" fill="var(--graphite-2, #475460)" opacity="0.55" />
-        <rect x="90" y="27" width="20" height="3" rx="1.5" fill="var(--graphite-2, #475460)" opacity="0.45" />
-        <rect x="90" y="34" width="22" height="12" rx="2.5" fill="var(--lens-soft, #ebf3fc)" />
-      </svg>
-    );
-  }
-
   return (
     <svg
       className="rp-mode-svg"
